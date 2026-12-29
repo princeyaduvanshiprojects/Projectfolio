@@ -1,0 +1,351 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { projectSchema } from "@/lib/validation";
+import { sanitizeUrl, slugify } from "@/lib/utils";
+import type { ActionResult } from "./auth";
+
+async function generateUniqueSlug(baseTitle: string, excludeId?: string) {
+  const supabase = await createClient();
+  const base = slugify(baseTitle).slice(0, 80) || "student-project";
+  let candidate = base;
+  let counter = 1;
+
+  while (true) {
+    let query = supabase.from("projects").select("id").eq("slug", candidate);
+    if (excludeId) query = query.neq("id", excludeId);
+    const { data } = await query.maybeSingle();
+    if (!data) return candidate;
+    counter += 1;
+    candidate = `${base}-${counter}`;
+  }
+}
+
+async function resolveCustomTechnologies(customTechRaw?: string): Promise<string[]> {
+  if (!customTechRaw || !customTechRaw.trim()) return [];
+  const supabase = await createClient();
+  const names = customTechRaw
+    .split(",")
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 1 && s.length <= 40)
+    .slice(0, 10);
+
+  const ids: string[] = [];
+  for (const name of names) {
+    const slug = slugify(name);
+    if (!slug) continue;
+    const { data: existing } = await supabase
+      .from("technologies")
+      .select("id")
+      .eq("slug", slug)
+      .maybeSingle();
+    if (existing) {
+      ids.push(existing.id);
+    } else {
+      const { data: inserted } = await supabase
+        .from("technologies")
+        .insert({ name, slug, category: "Other" })
+        .select("id")
+        .single();
+      if (inserted) ids.push(inserted.id);
+    }
+  }
+  return ids;
+}
+
+export async function createProjectAction(
+  rawInput: unknown
+): Promise<ActionResult<{ id: string; slug: string }>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: "Supabase is not configured yet." };
+  }
+
+  const parsed = projectSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Please fix the highlighted fields.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Please log in to publish a project." };
+
+  const slug = await generateUniqueSlug(parsed.data.slug || parsed.data.title);
+  const now = new Date().toISOString();
+
+  const { data: project, error } = await supabase
+    .from("projects")
+    .insert({
+      owner_id: user.id,
+      slug,
+      title: parsed.data.title,
+      tagline: parsed.data.tagline,
+      description: parsed.data.description,
+      problem_statement: parsed.data.problem_statement || null,
+      solution: parsed.data.solution || null,
+      target_audience: parsed.data.target_audience || null,
+      how_it_works: parsed.data.how_it_works || null,
+      features: parsed.data.features || null,
+      achievements: parsed.data.achievements || null,
+      academic_context: parsed.data.academic_context || null,
+      category_id: parsed.data.category_id || null,
+      project_type: parsed.data.project_type,
+      status: parsed.data.status,
+      visibility: parsed.data.visibility,
+      is_draft: parsed.data.is_draft,
+      cover_image_url: sanitizeUrl(parsed.data.cover_image_url),
+      github_url: sanitizeUrl(parsed.data.github_url),
+      demo_url: sanitizeUrl(parsed.data.demo_url),
+      documentation_url: sanitizeUrl(parsed.data.documentation_url),
+      video_url: sanitizeUrl(parsed.data.video_url),
+      paper_url: sanitizeUrl(parsed.data.paper_url),
+      published_at: parsed.data.is_draft ? null : now,
+    })
+    .select("id, slug")
+    .single();
+
+  if (error || !project) {
+    return { ok: false, error: error?.message || "Failed to create project." };
+  }
+
+  const customTechIds = await resolveCustomTechnologies(parsed.data.custom_technologies);
+  const allTechIds = Array.from(new Set([...parsed.data.technology_ids, ...customTechIds]));
+
+  if (allTechIds.length > 0) {
+    await supabase.from("project_technologies").insert(
+      allTechIds.map((technology_id) => ({
+        project_id: project.id,
+        technology_id,
+      }))
+    );
+  }
+
+  if (parsed.data.gallery_urls.length > 0) {
+    await supabase.from("project_media").insert(
+      parsed.data.gallery_urls.map((item, idx) => ({
+        project_id: project.id,
+        media_url: item.url,
+        media_type: "image",
+        alt_text: item.alt_text || `${parsed.data.title} screenshot ${idx + 1}`,
+        display_order: idx,
+      }))
+    );
+  }
+
+  revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, data: project };
+}
+
+export async function updateProjectAction(
+  projectId: string,
+  rawInput: unknown
+): Promise<ActionResult<{ id: string; slug: string }>> {
+  if (!isSupabaseConfigured()) {
+    return { ok: false, error: "Supabase is not configured yet." };
+  }
+
+  const parsed = projectSchema.safeParse(rawInput);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Please fix the highlighted fields.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Unauthorized." };
+
+  const { data: existing } = await supabase
+    .from("projects")
+    .select("id, owner_id, slug, published_at")
+    .eq("id", projectId)
+    .maybeSingle();
+
+  if (!existing || existing.owner_id !== user.id) {
+    return { ok: false, error: "You do not have permission to edit this project." };
+  }
+
+  const slug =
+    parsed.data.slug && parsed.data.slug !== existing.slug
+      ? await generateUniqueSlug(parsed.data.slug, projectId)
+      : existing.slug;
+
+  const { error } = await supabase
+    .from("projects")
+    .update({
+      slug,
+      title: parsed.data.title,
+      tagline: parsed.data.tagline,
+      description: parsed.data.description,
+      problem_statement: parsed.data.problem_statement || null,
+      solution: parsed.data.solution || null,
+      target_audience: parsed.data.target_audience || null,
+      how_it_works: parsed.data.how_it_works || null,
+      features: parsed.data.features || null,
+      achievements: parsed.data.achievements || null,
+      academic_context: parsed.data.academic_context || null,
+      category_id: parsed.data.category_id || null,
+      project_type: parsed.data.project_type,
+      status: parsed.data.status,
+      visibility: parsed.data.visibility,
+      is_draft: parsed.data.is_draft,
+      cover_image_url: sanitizeUrl(parsed.data.cover_image_url),
+      github_url: sanitizeUrl(parsed.data.github_url),
+      demo_url: sanitizeUrl(parsed.data.demo_url),
+      documentation_url: sanitizeUrl(parsed.data.documentation_url),
+      video_url: sanitizeUrl(parsed.data.video_url),
+      paper_url: sanitizeUrl(parsed.data.paper_url),
+      published_at: parsed.data.is_draft ? existing.published_at : existing.published_at || new Date().toISOString(),
+    })
+    .eq("id", projectId);
+
+  if (error) return { ok: false, error: error.message };
+
+  const customTechIds = await resolveCustomTechnologies(parsed.data.custom_technologies);
+  const allTechIds = Array.from(new Set([...parsed.data.technology_ids, ...customTechIds]));
+
+  await supabase.from("project_technologies").delete().eq("project_id", projectId);
+  if (allTechIds.length > 0) {
+    await supabase.from("project_technologies").insert(
+      allTechIds.map((technology_id) => ({
+        project_id: projectId,
+        technology_id,
+      }))
+    );
+  }
+
+  await supabase.from("project_media").delete().eq("project_id", projectId);
+  if (parsed.data.gallery_urls.length > 0) {
+    await supabase.from("project_media").insert(
+      parsed.data.gallery_urls.map((item, idx) => ({
+        project_id: projectId,
+        media_url: item.url,
+        media_type: "image",
+        alt_text: item.alt_text || `${parsed.data.title} screenshot ${idx + 1}`,
+        display_order: idx,
+      }))
+    );
+  }
+
+  revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath(`/projects/${slug}`);
+  revalidatePath("/dashboard", "layout");
+  return { ok: true, data: { id: projectId, slug } };
+}
+
+export async function toggleArchiveProjectAction(
+  projectId: string,
+  archive: boolean
+): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured." };
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("projects")
+    .update({ is_archived: archive, status: archive ? "Archived" : "Completed" })
+    .eq("id", projectId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dashboard/projects");
+  revalidatePath("/explore");
+  return { ok: true };
+}
+
+export async function deleteProjectAction(projectId: string): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured." };
+  const supabase = await createClient();
+  const { error } = await supabase.from("projects").delete().eq("id", projectId);
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/");
+  revalidatePath("/explore");
+  revalidatePath("/dashboard", "layout");
+  return { ok: true };
+}
+
+export async function toggleLikeAction(
+  projectId: string
+): Promise<ActionResult<{ liked: boolean }>> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Please log in to like projects." };
+
+  const { data: existing } = await supabase
+    .from("project_likes")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase.from("project_likes").delete().eq("id", existing.id);
+    revalidatePath("/explore");
+    return { ok: true, data: { liked: false } };
+  }
+
+  const { error } = await supabase
+    .from("project_likes")
+    .insert({ project_id: projectId, user_id: user.id });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/explore");
+  return { ok: true, data: { liked: true } };
+}
+
+export async function toggleBookmarkAction(
+  projectId: string
+): Promise<ActionResult<{ bookmarked: boolean }>> {
+  if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured." };
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return { ok: false, error: "Please log in to bookmark projects." };
+
+  const { data: existing } = await supabase
+    .from("bookmarks")
+    .select("id")
+    .eq("project_id", projectId)
+    .eq("user_id", user.id)
+    .maybeSingle();
+
+  if (existing) {
+    await supabase.from("bookmarks").delete().eq("id", existing.id);
+    revalidatePath("/dashboard/bookmarks");
+    return { ok: true, data: { bookmarked: false } };
+  }
+
+  const { error } = await supabase
+    .from("bookmarks")
+    .insert({ project_id: projectId, user_id: user.id });
+  if (error) return { ok: false, error: error.message };
+  revalidatePath("/dashboard/bookmarks");
+  return { ok: true, data: { bookmarked: true } };
+}
+
+export async function recordProjectViewAction(projectId: string) {
+  if (!isSupabaseConfigured()) return;
+  try {
+    const supabase = await createClient();
+    await supabase.rpc("increment_project_view", {
+      p_project_id: projectId,
+      p_visitor_identifier: null,
+      p_referrer: null,
+    });
+  } catch {
+    // Non-blocking analytics
+  }
+}
