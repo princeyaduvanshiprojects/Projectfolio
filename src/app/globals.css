@@ -4,6 +4,7 @@
 
 /* ProjectFolio Design Tokens — Obsidian-navy dark theme with teal & sky accents */
 :root {
+  color-scheme: light;
   --bg-main: #f6f9fc;
   --bg-secondary: #edf2f7;
   --bg-card: #ffffff;
@@ -26,6 +27,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --bg-main: #080c15;
   --bg-secondary: #0c1220;
   --bg-card: #101829;
@@ -120,4 +122,13 @@ body {
 }
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-subtle);
+}
+
+/* Hide scrollbar visually while keeping horizontal scroll interactive */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

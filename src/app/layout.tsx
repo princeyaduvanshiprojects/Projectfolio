@@ -52,6 +52,7 @@ export default function RootLayout({
       <body className="min-h-screen bg-bg-main text-text-main font-sans antialiased flex flex-col">
         <ThemeProvider
           attribute="class"
+          storageKey="projectfolio-theme"
           defaultTheme="dark"
           enableSystem={false}
           disableTransitionOnChange

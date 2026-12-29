@@ -124,7 +124,7 @@ export function ExploreShowcase({
             Get Discovered.
           </span>
         </h1>
-        <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-text-muted sm:text-base">
+        <p className="mx-auto mt-4 max-w-2xl text-balance text-[15px] leading-relaxed text-text-muted sm:text-base">
           Discover real engineering and technology student projects, credit every teammate accurately, and explore builds across software, AI, hardware, and research.
         </p>
 
@@ -166,13 +166,13 @@ export function ExploreShowcase({
 
         {/* Expandable Filter Tray */}
         {showFilters && (
-          <div className="mx-auto mt-3 grid max-w-4xl grid-cols-1 gap-2.5 rounded-xl border border-border-subtle bg-bg-card p-3.5 text-left sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mx-auto mt-3 grid max-w-5xl grid-cols-1 gap-2.5 rounded-xl border border-border-subtle bg-bg-card p-3.5 text-left sm:grid-cols-2 lg:grid-cols-5">
             <Select
               aria-label="Filter by project type"
               value={activeType}
               onChange={(e) => updateParam("type", e.target.value)}
             >
-              <option value="">All Project Types</option>
+              <option value="">All Types</option>
               {PROJECT_TYPES.map((t) => (
                 <option key={t} value={t}>
                   {t}
@@ -186,7 +186,7 @@ export function ExploreShowcase({
               onChange={(e) => updateParam("tech", e.target.value)}
               disabled={technologies.length === 0 && !isPreviewMode}
             >
-              <option value="">All Technologies</option>
+              <option value="">All Tech</option>
               {technologies.map((tech) => (
                 <option key={tech.id} value={tech.slug}>
                   {tech.name}
@@ -212,7 +212,7 @@ export function ExploreShowcase({
               value={activeTeam}
               onChange={(e) => updateParam("team", e.target.value === "all" ? "" : e.target.value)}
             >
-              <option value="all">Team &amp; Individual</option>
+              <option value="all">Team &amp; Solo</option>
               <option value="team">Team Projects</option>
               <option value="solo">Individual Projects</option>
             </Select>
@@ -235,13 +235,13 @@ export function ExploreShowcase({
       {/* Interactive Category Filter Row */}
       <nav
         aria-label="Filter projects by category"
-        className="mt-8 flex items-center gap-2 overflow-x-auto pb-2 lg:justify-center"
+        className="no-scrollbar mt-8 flex items-center gap-1.5 overflow-x-auto pb-1 lg:justify-center"
       >
         <button
           type="button"
           onClick={() => updateParam("category", "")}
           className={cn(
-            "shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+            "shrink-0 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
             !activeCategory
               ? "border-accent/55 bg-accent/15 text-accent"
               : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
@@ -257,7 +257,7 @@ export function ExploreShowcase({
               type="button"
               onClick={() => updateParam("category", active ? "" : cat.slug)}
               className={cn(
-                "shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                "shrink-0 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 active
                   ? "border-accent/55 bg-accent/15 text-accent"
                   : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
