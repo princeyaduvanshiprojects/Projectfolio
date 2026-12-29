@@ -1,6 +1,8 @@
 "use server";
 
+import { createHash, randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { cookies, headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { projectSchema } from "@/lib/validation";
@@ -336,13 +338,104 @@ export async function toggleBookmarkAction(
   return { ok: true, data: { bookmarked: true } };
 }
 
+const VIEW_VISITOR_COOKIE = "pf_vid";
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function hashVisitorKey(value: string): string {
+  return createHash("sha256").update(value).digest("hex").slice(0, 32);
+}
+
+async function resolveAnonymousVisitorIdentifier(): Promise<string> {
+  const cookieStore = await cookies();
+  const existingCookie = cookieStore.get(VIEW_VISITOR_COOKIE)?.value?.trim();
+
+  if (existingCookie && UUID_PATTERN.test(existingCookie)) {
+    return hashVisitorKey(`c:${existingCookie}`);
+  }
+
+  // Read incoming browser headers before calling Supabase so PostgREST does not
+  // fall back to the Next.js server's outbound IP and runtime user-agent.
+  const headerStore = await headers();
+  const ip =
+    headerStore.get("cf-connecting-ip")?.trim() ||
+    headerStore.get("x-real-ip")?.trim() ||
+    headerStore.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "";
+  const ua = headerStore.get("user-agent")?.trim() || "";
+
+  const newVisitorId = randomUUID();
+  try {
+    cookieStore.set(VIEW_VISITOR_COOKIE, newVisitorId, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  } catch {
+    // Ignore when cookies cannot be mutated in the current context
+  }
+
+  // Prefer IP + UA before the cookie is echoed back so cookie-blocking clients
+  // cannot bypass deduplication by refreshing repeatedly.
+  if (ip) {
+    return hashVisitorKey(`ip:${ip}|${ua}`);
+  }
+
+  return hashVisitorKey(`vid:${newVisitorId}`);
+}
+
 export async function recordProjectViewAction(projectId: string) {
-  if (!isSupabaseConfigured()) return;
+  if (!isSupabaseConfigured() || !UUID_PATTERN.test(projectId)) return;
+
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!serviceRoleKey || !supabaseUrl) {
+    // Fail closed until server-only SUPABASE_SERVICE_ROLE_KEY is configured,
+    // since increment_project_view is restricted to service_role.
+    return;
+  }
+
   try {
     const supabase = await createClient();
-    await supabase.rpc("increment_project_view", {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    const { data: project } = await supabase
+      .from("projects")
+      .select("owner_id, is_draft, visibility")
+      .eq("id", projectId)
+      .maybeSingle();
+
+    if (
+      !project ||
+      project.is_draft ||
+      (project.visibility !== "public" && project.visibility !== "unlisted")
+    ) {
+      return;
+    }
+
+    // Skip owner self-views (auth.uid() is NULL inside the service_role RPC call)
+    if (user && project.owner_id === user.id) {
+      return;
+    }
+
+    const visitorIdentifier = user
+      ? hashVisitorKey(`u:${user.id}`)
+      : await resolveAnonymousVisitorIdentifier();
+
+    const { createClient: createAdminClient } = await import(
+      "@supabase/supabase-js"
+    );
+    const admin = createAdminClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    await admin.rpc("increment_project_view", {
       p_project_id: projectId,
-      p_visitor_identifier: null,
+      p_visitor_identifier: visitorIdentifier,
       p_referrer: null,
     });
   } catch {

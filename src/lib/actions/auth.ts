@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getSiteUrl, isSupabaseConfigured } from "@/lib/supabase/env";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -19,10 +19,6 @@ export interface ActionResult<T = undefined> {
   error?: string;
   fieldErrors?: Record<string, string[]>;
   data?: T;
-}
-
-function getSiteUrl() {
-  return process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
 }
 
 export async function signUpAction(formData: {
