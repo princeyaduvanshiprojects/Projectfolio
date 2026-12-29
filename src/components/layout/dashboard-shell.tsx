@@ -51,7 +51,7 @@ export function DashboardShell({
     <div className="min-h-screen flex bg-bg-main">
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-64 lg:flex-col border-r border-border-subtle bg-bg-secondary sticky top-0 h-screen">
-        <div className="flex h-16 items-center justify-between px-5 border-b border-border-subtle">
+        <div className="flex h-16 items-center justify-between px-4 border-b border-border-subtle">
           <Logo />
         </div>
 
@@ -86,7 +86,7 @@ export function DashboardShell({
                   {item.label}
                 </span>
                 {item.href === "/dashboard/notifications" && unreadCount > 0 && (
-                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-white">
+                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-bold text-accent-fg">
                     {unreadCount}
                   </span>
                 )}

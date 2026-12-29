@@ -32,8 +32,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen flex bg-bg-main">
-      <aside className="hidden lg:flex lg:w-60 lg:flex-col border-r border-border-subtle bg-bg-secondary sticky top-0 h-screen">
-        <div className="flex h-16 items-center justify-between px-5 border-b border-border-subtle">
+      <aside className="hidden lg:flex lg:w-64 lg:flex-col border-r border-border-subtle bg-bg-secondary sticky top-0 h-screen">
+        <div className="flex h-16 items-center justify-between px-4 border-b border-border-subtle">
           <Logo />
         </div>
         <div className="px-4 py-3">

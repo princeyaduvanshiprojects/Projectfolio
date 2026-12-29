@@ -1,22 +1,88 @@
 import Link from "next/link";
-import { Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export function Logo({ className }: { className?: string }) {
+interface LogoProps {
+  className?: string;
+  size?: "md" | "lg";
+}
+
+export function Logo({ className, size = "md" }: LogoProps) {
+  const isLg = size === "lg";
+
   return (
     <Link
       href="/"
+      aria-label="ProjectFolio — Build. Showcase. Get Discovered."
       className={cn(
-        "inline-flex items-center gap-2.5 font-semibold tracking-tight text-text-main hover:opacity-90 transition-opacity",
+        "group inline-flex shrink-0 items-center hover:opacity-95 transition-opacity",
+        isLg ? "gap-3" : "gap-2",
         className
       )}
     >
-      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-white shadow-sm">
-        <Layers className="h-4 w-4" strokeWidth={2.2} />
+      {/* Uploaded glowing P-arrow mark cropped cleanly from the source logo asset */}
+      <span
+        className={cn(
+          "relative shrink-0 overflow-hidden rounded-lg bg-[#0a0e19] ring-1 ring-border-main/40 dark:ring-transparent",
+          isLg ? "h-[52px] w-[52px]" : "h-[38px] w-[38px]"
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/assets/aistudio/181452_c9289316.png"
+          alt="ProjectFolio logo mark"
+          className="pointer-events-none absolute left-[-56%] top-[-94.4%] h-[302.4%] w-[537.6%] max-w-none select-none"
+        />
       </span>
-      <span className="text-base font-bold">
-        Project<span className="text-accent">Folio</span>
-      </span>
+
+      {/* Vertical gradient divider matching the brand lockup */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          "shrink-0 rounded-full bg-gradient-to-b from-[#0284c7] to-[#0d9488] dark:from-[#25b8fb] dark:to-[#06fde0]",
+          isLg ? "h-12 w-[2px]" : "h-9 w-[1.5px]"
+        )}
+      />
+
+      {/* Pixel-aligned wordmark + tagline lockup (exact matching left & right edges) */}
+      <svg
+        viewBox="0 0 156 42"
+        role="img"
+        aria-label="ProjectFolio — Build. Showcase. Get Discovered."
+        className={cn(
+          "shrink-0 overflow-visible font-sans",
+          isLg ? "h-[52px] w-[193px]" : "h-[40px] w-[150px]"
+        )}
+      >
+        <text
+          x="0"
+          y="22"
+          fontSize="26"
+          fontWeight="700"
+          textLength="156"
+          lengthAdjust="spacing"
+          className="fill-text-main"
+        >
+          Project
+          <tspan className="fill-[#0d9488] dark:fill-[#06fde0] dark:drop-shadow-[0_0_8px_rgba(6,253,224,0.35)]">
+            Folio
+          </tspan>
+        </text>
+        <text
+          x="0"
+          y="38.5"
+          fontSize="10"
+          fontWeight="500"
+          textLength="156"
+          lengthAdjust="spacing"
+          className="fill-text-muted dark:fill-slate-200"
+        >
+          Build.{" "}
+          <tspan className="fill-[#0284c7] dark:fill-[#25b8fb]" fontWeight="600">
+            Showcase
+          </tspan>
+          . Get Discovered.
+        </text>
+      </svg>
     </Link>
   );
 }

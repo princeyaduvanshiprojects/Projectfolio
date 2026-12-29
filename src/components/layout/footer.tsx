@@ -5,10 +5,10 @@ import { Code2, Globe, Mail } from "lucide-react";
 export function Footer() {
   return (
     <footer className="mt-auto border-t border-border-subtle bg-bg-secondary/60">
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-[1400px] px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 gap-8 md:grid-cols-4">
           <div className="md:col-span-2 space-y-4">
-            <Logo />
+            <Logo size="lg" />
             <p className="max-w-sm text-sm text-text-muted leading-relaxed">
               Build. Showcase. Get Discovered. A dedicated project discovery and
               contributor recognition ecosystem for engineering and technology students.

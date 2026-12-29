@@ -2,14 +2,15 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* ProjectFolio Design Tokens — Dark-first SaaS with Light theme option */
+/* ProjectFolio Design Tokens — Obsidian-navy dark theme with teal & sky accents */
 :root {
-  --bg-main: #f8fafc;
-  --bg-secondary: #f1f5f9;
+  --bg-main: #f6f9fc;
+  --bg-secondary: #edf2f7;
   --bg-card: #ffffff;
-  --bg-elevated: #ffffff;
-  --accent-primary: #4f46e5;
-  --accent-primary-hover: #4338ca;
+  --bg-elevated: #f1f5f9;
+  --accent-primary: #0d9488;
+  --accent-primary-hover: #0f766e;
+  --accent-fg: #ffffff;
   --accent-secondary: #0284c7;
   --text-main: #0f172a;
   --text-muted: #475569;
@@ -19,30 +20,31 @@
   --status-success: #16a34a;
   --status-warning: #d97706;
   --status-error: #dc2626;
-  --ring-color: rgba(79, 70, 229, 0.35);
+  --ring-color: rgba(13, 148, 136, 0.35);
   --surface-hover: #e2e8f0;
-  --glass-bg: rgba(248, 250, 252, 0.85);
+  --glass-bg: rgba(246, 249, 252, 0.88);
 }
 
 .dark {
-  --bg-main: #0b1020;
-  --bg-secondary: #111827;
-  --bg-card: #151f32;
-  --bg-elevated: #1b2840;
-  --accent-primary: #6366f1;
-  --accent-primary-hover: #818cf8;
-  --accent-secondary: #38bdf8;
-  --text-main: #f8fafc;
-  --text-muted: #94a3b8;
+  --bg-main: #080c15;
+  --bg-secondary: #0c1220;
+  --bg-card: #101829;
+  --bg-elevated: #162136;
+  --accent-primary: #14d8c0;
+  --accent-primary-hover: #32ead4;
+  --accent-fg: #041317;
+  --accent-secondary: #2db9fa;
+  --text-main: #f4f7fb;
+  --text-muted: #93a4bc;
   --text-subtle: #64748b;
-  --border-color: #263244;
-  --border-subtle: #1c2738;
+  --border-color: #1f2d45;
+  --border-subtle: #162033;
   --status-success: #22c55e;
   --status-warning: #f59e0b;
   --status-error: #ef4444;
-  --ring-color: rgba(99, 102, 241, 0.45);
-  --surface-hover: #1e293b;
-  --glass-bg: rgba(11, 16, 32, 0.82);
+  --ring-color: rgba(20, 216, 192, 0.4);
+  --surface-hover: #19253d;
+  --glass-bg: rgba(8, 12, 21, 0.86);
 }
 
 @theme inline {
@@ -52,6 +54,7 @@
   --color-bg-elevated: var(--bg-elevated);
   --color-accent: var(--accent-primary);
   --color-accent-hover: var(--accent-primary-hover);
+  --color-accent-fg: var(--accent-fg);
   --color-accent-sky: var(--accent-secondary);
   --color-text-main: var(--text-main);
   --color-text-muted: var(--text-muted);
@@ -62,7 +65,7 @@
   --color-warning: var(--status-warning);
   --color-error: var(--status-error);
   --color-surface-hover: var(--surface-hover);
-  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plus-jakarta-sans), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
 }
 

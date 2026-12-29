@@ -1,0 +1,511 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Compass,
+  Eye,
+  Heart,
+  Layers,
+  Search,
+  SlidersHorizontal,
+  X,
+} from "lucide-react";
+import { ProjectCard } from "@/components/projects/project-card";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { Select } from "@/components/ui/input";
+import { EmptyState } from "@/components/ui/feedback";
+import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/constants";
+import { cn, formatCompactNumber } from "@/lib/utils";
+import type { Category, Project, Technology } from "@/lib/types";
+import type { PreviewProject } from "@/lib/showcase-previews";
+
+interface ExploreShowcaseProps {
+  basePath: "/" | "/explore";
+  categories: Category[];
+  technologies: Technology[];
+  projects: Project[];
+  total: number;
+  page: number;
+  totalPages: number;
+  isAuthenticated: boolean;
+  isPreviewMode: boolean;
+}
+
+export function ExploreShowcase({
+  basePath,
+  categories,
+  technologies,
+  projects,
+  total,
+  page,
+  totalPages,
+  isAuthenticated,
+  isPreviewMode,
+}: ExploreShowcaseProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [showFilters, setShowFilters] = React.useState(false);
+  const [selectedPreview, setSelectedPreview] = React.useState<PreviewProject | null>(null);
+  const activeQuery = searchParams.get("q") || "";
+
+  React.useEffect(() => {
+    if (!selectedPreview) return;
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") setSelectedPreview(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedPreview]);
+
+  const activeCategory = searchParams.get("category") || "";
+  const activeType = searchParams.get("type") || "";
+  const activeTech = searchParams.get("tech") || "";
+  const activeStatus = searchParams.get("status") || "";
+  const activeTeam = searchParams.get("team") || "all";
+  const activeSort = searchParams.get("sort") || "latest";
+
+  const hasFilters = Boolean(
+    searchParams.get("q") ||
+      activeCategory ||
+      activeType ||
+      activeTech ||
+      activeStatus ||
+      (activeTeam && activeTeam !== "all")
+  );
+
+  function updateParam(key: string, value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+    if (value) {
+      params.set(key, value);
+    } else {
+      params.delete(key);
+    }
+    params.delete("page");
+    const qs = params.toString();
+    router.push(qs ? `${basePath}?${qs}` : basePath);
+  }
+
+  function handleSearch(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const formData = new FormData(e.currentTarget);
+    const val = String(formData.get("q") || "").trim();
+    updateParam("q", val);
+  }
+
+  function clearAll() {
+    router.push(basePath);
+  }
+
+  function buildPageHref(nextPage: number) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("page", String(nextPage));
+    return `${basePath}?${params.toString()}`;
+  }
+
+  const pageNumbers = Array.from({ length: Math.min(totalPages, 5) }, (_, idx) => {
+    if (totalPages <= 5) return idx + 1;
+    if (page <= 3) return idx + 1;
+    if (page >= totalPages - 2) return totalPages - 4 + idx;
+    return page - 2 + idx;
+  });
+
+  return (
+    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-12 sm:px-6 lg:px-8">
+      {/* Centered Hero Header + Unified Search Bar */}
+      <section className="mx-auto max-w-3xl text-center">
+        <h1 className="text-balance text-4xl font-bold tracking-[-0.03em] text-text-main sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+          Build. Showcase.
+          <br />
+          <span className="bg-gradient-to-r from-[#0284c7] to-[#0d9488] bg-clip-text text-transparent dark:from-[#2db9fa] dark:to-[#14d8c0]">
+            Get Discovered.
+          </span>
+        </h1>
+        <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-text-muted sm:text-base">
+          Discover real engineering and technology student projects, credit every teammate accurately, and explore builds across software, AI, hardware, and research.
+        </p>
+
+        {/* Centered Unified Search + Filters Control */}
+        <form
+          onSubmit={handleSearch}
+          className="mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
+        >
+          <div className="relative flex flex-1 items-center">
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-subtle" />
+            <input
+              key={activeQuery}
+              name="q"
+              type="search"
+              aria-label="Search projects"
+              defaultValue={activeQuery}
+              placeholder="Search projects by title, stack, or engineering domain..."
+              className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-text-main placeholder:text-text-subtle focus:outline-none"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowFilters((v) => !v)}
+            aria-expanded={showFilters}
+            className={cn(
+              "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-xs font-medium transition-colors cursor-pointer",
+              showFilters || activeType || activeTech || activeStatus || activeTeam !== "all"
+                ? "border-accent/50 bg-accent/15 text-accent"
+                : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-main"
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            Filters
+          </button>
+          <Button type="submit" size="md" className="hidden h-10 px-5 sm:inline-flex">
+            Search
+          </Button>
+        </form>
+
+        {/* Expandable Filter Tray */}
+        {showFilters && (
+          <div className="mx-auto mt-3 grid max-w-4xl grid-cols-1 gap-2.5 rounded-xl border border-border-subtle bg-bg-card p-3.5 text-left sm:grid-cols-2 lg:grid-cols-5">
+            <Select
+              aria-label="Filter by project type"
+              value={activeType}
+              onChange={(e) => updateParam("type", e.target.value)}
+            >
+              <option value="">All Project Types</option>
+              {PROJECT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filter by technology"
+              value={activeTech}
+              onChange={(e) => updateParam("tech", e.target.value)}
+              disabled={technologies.length === 0 && !isPreviewMode}
+            >
+              <option value="">All Technologies</option>
+              {technologies.map((tech) => (
+                <option key={tech.id} value={tech.slug}>
+                  {tech.name}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filter by status"
+              value={activeStatus}
+              onChange={(e) => updateParam("status", e.target.value)}
+            >
+              <option value="">All Statuses</option>
+              {PROJECT_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+
+            <Select
+              aria-label="Filter by team mode"
+              value={activeTeam}
+              onChange={(e) => updateParam("team", e.target.value === "all" ? "" : e.target.value)}
+            >
+              <option value="all">Team &amp; Individual</option>
+              <option value="team">Team Projects</option>
+              <option value="solo">Individual Projects</option>
+            </Select>
+
+            <Select
+              aria-label="Sort projects"
+              value={activeSort}
+              onChange={(e) => updateParam("sort", e.target.value)}
+            >
+              <option value="latest">Latest</option>
+              <option value="updated">Recently Updated</option>
+              <option value="views">Most Viewed</option>
+              <option value="likes">Most Liked</option>
+              <option value="bookmarks">Most Bookmarked</option>
+            </Select>
+          </div>
+        )}
+      </section>
+
+      {/* Interactive Category Filter Row */}
+      <nav
+        aria-label="Filter projects by category"
+        className="mt-8 flex items-center gap-2 overflow-x-auto pb-2 lg:justify-center"
+      >
+        <button
+          type="button"
+          onClick={() => updateParam("category", "")}
+          className={cn(
+            "shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+            !activeCategory
+              ? "border-accent/55 bg-accent/15 text-accent"
+              : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
+          )}
+        >
+          All Projects
+        </button>
+        {categories.map((cat) => {
+          const active = activeCategory === cat.slug;
+          return (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => updateParam("category", active ? "" : cat.slug)}
+              className={cn(
+                "shrink-0 whitespace-nowrap rounded-lg border px-3.5 py-2 text-xs font-medium transition-colors cursor-pointer",
+                active
+                  ? "border-accent/55 bg-accent/15 text-accent"
+                  : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
+              )}
+            >
+              {cat.name}
+            </button>
+          );
+        })}
+      </nav>
+
+      {/* Result Summary & Clear Action */}
+      {hasFilters && (
+        <div className="mt-4 flex items-center justify-between text-xs text-text-muted">
+          <span className="tabular-nums">
+            Showing <strong className="text-text-main">{projects.length}</strong> of{" "}
+            <strong className="text-text-main">{total}</strong> projects
+          </span>
+          <button
+            type="button"
+            onClick={clearAll}
+            className="inline-flex items-center gap-1 font-medium text-accent-sky hover:underline cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" /> Clear filters
+          </button>
+        </div>
+      )}
+
+      {/* Symmetrical 5-Column Project Grid */}
+      <section className="mt-6" aria-label="Project showcase grid">
+        {projects.length === 0 ? (
+          <EmptyState
+            icon={Compass}
+            title="No matching projects found"
+            description="Try a different keyword or category filter, or publish the first student project in this domain."
+            action={
+              hasFilters ? (
+                <Button variant="secondary" size="sm" onClick={clearAll}>
+                  Reset Filters
+                </Button>
+              ) : (
+                <Link href="/dashboard/projects/new" className={buttonClasses("primary", "sm")}>
+                  Showcase a Project
+                </Link>
+              )
+            }
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+            {projects.map((p) => {
+              const isPreview = isPreviewMode && "previewOnly" in p;
+              return (
+                <ProjectCard
+                  key={p.id}
+                  project={p}
+                  isAuthenticated={isAuthenticated}
+                  creatorFallback={
+                    isPreview ? (p as PreviewProject).creatorLabel : "Student Builder"
+                  }
+                  onSelect={
+                    isPreview
+                      ? (item) => setSelectedPreview(item as PreviewProject)
+                      : undefined
+                  }
+                />
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      {/* Bottom Pagination Row */}
+      {projects.length > 0 && (
+        <div className="mt-10 flex flex-wrap items-center justify-center gap-2">
+          {page > 1 ? (
+            <Link
+              href={buildPageHref(page - 1)}
+              aria-label="Previous page"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main transition-colors"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Link>
+          ) : (
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-bg-card/40 text-text-subtle/50">
+              <ChevronLeft className="h-4 w-4" />
+            </span>
+          )}
+
+          {pageNumbers.map((num) => (
+            <Link
+              key={num}
+              href={buildPageHref(num)}
+              aria-current={num === page ? "page" : undefined}
+              className={cn(
+                "inline-flex h-8 min-w-8 items-center justify-center rounded-full px-2.5 text-xs font-medium tabular-nums transition-colors",
+                num === page
+                  ? "bg-accent text-accent-fg font-semibold"
+                  : "border border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
+              )}
+            >
+              {num}
+            </Link>
+          ))}
+
+          {page < totalPages ? (
+            <Link
+              href={buildPageHref(page + 1)}
+              aria-label="Next page"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main transition-colors"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Link>
+          ) : (
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-subtle bg-bg-card/40 text-text-subtle/50">
+              <ChevronRight className="h-4 w-4" />
+            </span>
+          )}
+
+          <span className="ml-2 text-xs tabular-nums text-text-subtle">
+            Page {page} of {totalPages}
+          </span>
+        </div>
+      )}
+
+      {/* Subtle Preview Notice when Supabase is not yet connected */}
+      {isPreviewMode && (
+        <p className="mt-6 text-center text-xs text-text-subtle">
+          Displaying preview showcase projects. Connect Supabase credentials in{" "}
+          <code className="font-mono text-text-muted">.env.local</code> to publish and browse live student submissions.
+        </p>
+      )}
+
+      {/* Fullscreen Lightbox Modal for Preview Items */}
+      {selectedPreview && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="preview-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm"
+          onClick={() => setSelectedPreview(null)}
+        >
+          <div
+            className="relative max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-border-main bg-bg-card shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedPreview(null)}
+              aria-label="Close preview"
+              className="absolute right-4 top-4 z-10 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-main bg-bg-main/85 text-text-main hover:bg-bg-elevated cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+
+            <div className="aspect-[16/9] w-full overflow-hidden bg-bg-secondary">
+              {selectedPreview.cover_image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={selectedPreview.cover_image_url}
+                  alt={selectedPreview.title}
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center">
+                  <Layers className="h-8 w-8 text-text-subtle" />
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-5 p-6">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-text-muted">
+                    <span className="text-accent-sky">{selectedPreview.category?.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedPreview.project_type}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{selectedPreview.status}</span>
+                  </div>
+                  <h2 id="preview-modal-title" className="text-2xl font-bold text-text-main">
+                    {selectedPreview.title}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-4 text-xs tabular-nums text-text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="h-4 w-4" />
+                    {formatCompactNumber(selectedPreview.views_count || 0)}
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <Heart className="h-4 w-4" />
+                    {formatCompactNumber(selectedPreview.likes_count || 0)}
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-sm leading-relaxed text-text-muted">
+                {selectedPreview.description}
+              </p>
+
+              {(selectedPreview.problem_statement || selectedPreview.solution) && (
+                <div className="grid grid-cols-1 gap-4 border-t border-border-subtle pt-4 sm:grid-cols-2">
+                  {selectedPreview.problem_statement && (
+                    <div>
+                      <h3 className="text-xs font-semibold text-text-main">Problem</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-text-muted">
+                        {selectedPreview.problem_statement}
+                      </p>
+                    </div>
+                  )}
+                  {selectedPreview.solution && (
+                    <div>
+                      <h3 className="text-xs font-semibold text-text-main">Approach</h3>
+                      <p className="mt-1 text-xs leading-relaxed text-text-muted">
+                        {selectedPreview.solution}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {selectedPreview.technologies && selectedPreview.technologies.length > 0 && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-border-subtle pt-4 text-xs text-text-muted">
+                  <span className="font-medium text-text-main">Stack:</span>
+                  {selectedPreview.technologies.map((tech, idx) => (
+                    <React.Fragment key={tech.id}>
+                      {idx > 0 && <span aria-hidden="true">·</span>}
+                      <span className="font-mono">{tech.name}</span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border-subtle pt-4">
+                <span className="text-xs text-text-subtle">
+                  Preview item by {selectedPreview.creatorLabel}
+                </span>
+                <Link
+                  href="/signup"
+                  onClick={() => setSelectedPreview(null)}
+                  className={buttonClasses("primary", "sm")}
+                >
+                  Publish Your Own Project
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

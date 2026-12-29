@@ -154,4 +154,4 @@ export const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "im
 export const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
 export const ALLOWED_VIDEO_TYPES = ["video/mp4", "video/webm", "video/quicktime"];
 export const MAX_VIDEO_SIZE_BYTES = 50 * 1024 * 1024; // 50 MB
-export const PAGE_SIZE = 12;
+export const PAGE_SIZE = 10;

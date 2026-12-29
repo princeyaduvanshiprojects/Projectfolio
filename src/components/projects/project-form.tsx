@@ -421,7 +421,7 @@ export function ProjectForm({
                   onClick={() => toggleTech(tech.id)}
                   className={`rounded-md border px-2.5 py-1 font-mono text-xs transition-colors cursor-pointer ${
                     active
-                      ? "border-accent bg-accent text-white"
+                      ? "border-accent bg-accent text-accent-fg font-medium"
                       : "border-border-main bg-bg-secondary text-text-muted hover:text-text-main"
                   }`}
                 >

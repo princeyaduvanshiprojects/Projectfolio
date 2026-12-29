@@ -2,9 +2,8 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Bookmark, Eye, Heart, Sparkles } from "lucide-react";
+import { Bookmark, Eye, Heart, Layers } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
-import { Badge, statusBadgeVariant } from "@/components/ui/badge";
 import { cn, formatCompactNumber, sanitizeUrl } from "@/lib/utils";
 import { toggleBookmarkAction, toggleLikeAction } from "@/lib/actions/projects";
 import type { Project } from "@/lib/types";
@@ -13,24 +12,29 @@ interface ProjectCardProps {
   project: Project;
   isAuthenticated?: boolean;
   showActions?: boolean;
+  onSelect?: (project: Project) => void;
+  creatorFallback?: string;
 }
 
 export function ProjectCard({
   project,
   isAuthenticated = false,
   showActions = true,
+  onSelect,
+  creatorFallback = "Student Builder",
 }: ProjectCardProps) {
   const [liked, setLiked] = React.useState(Boolean(project.user_has_liked));
   const [likesCount, setLikesCount] = React.useState(project.likes_count || 0);
   const [bookmarked, setBookmarked] = React.useState(Boolean(project.user_has_bookmarked));
   const [busy, setBusy] = React.useState(false);
+  const [imgError, setImgError] = React.useState(false);
 
   const safeCover = sanitizeUrl(project.cover_image_url);
 
   async function handleLike(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (!isAuthenticated || busy) return;
+    if (!isAuthenticated || busy || onSelect) return;
     setBusy(true);
     const prev = liked;
     setLiked(!prev);
@@ -46,7 +50,7 @@ export function ProjectCard({
   async function handleBookmark(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    if (!isAuthenticated || busy) return;
+    if (!isAuthenticated || busy || onSelect) return;
     setBusy(true);
     const prev = bookmarked;
     setBookmarked(!prev);
@@ -55,141 +59,120 @@ export function ProjectCard({
     setBusy(false);
   }
 
-  return (
-    <article className="group flex flex-col overflow-hidden rounded-xl border border-border-main bg-bg-card transition-all duration-200 hover:border-border-main/80 hover:-translate-y-0.5 hover:shadow-lg">
-      <Link
-        href={`/projects/${project.slug}`}
-        className="relative block aspect-[16/10] w-full overflow-hidden bg-bg-secondary"
-      >
-        {safeCover ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={safeCover}
-            alt={project.title}
-            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-          />
-        ) : (
-          <div className="flex h-full w-full items-center justify-center bg-bg-elevated text-text-subtle">
-            <span className="font-mono text-xs uppercase tracking-wider">
-              {project.project_type}
-            </span>
-          </div>
-        )}
-
-        <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
-          {project.is_featured && (
-            <Badge variant="accent" className="bg-bg-main/85 backdrop-blur-sm">
-              <Sparkles className="h-3 w-3" />
-              Featured
-            </Badge>
-          )}
-          <Badge
-            variant={statusBadgeVariant(project.status)}
-            className="bg-bg-main/85 backdrop-blur-sm"
-          >
-            {project.status}
-          </Badge>
-        </div>
-
-        {showActions && isAuthenticated && (
-          <button
-            type="button"
-            onClick={handleBookmark}
-            aria-label={bookmarked ? "Remove bookmark" : "Bookmark project"}
-            className={cn(
-              "absolute right-3 top-3 inline-flex h-8 w-8 items-center justify-center rounded-lg border backdrop-blur-sm transition-colors cursor-pointer",
-              bookmarked
-                ? "border-accent bg-accent text-white"
-                : "border-border-main/70 bg-bg-main/75 text-text-main hover:bg-bg-card"
-            )}
-          >
-            <Bookmark className={cn("h-4 w-4", bookmarked && "fill-current")} />
-          </button>
-        )}
-      </Link>
-
-      <div className="flex flex-1 flex-col p-4">
-        <div className="flex items-center justify-between gap-2 text-xs text-text-muted mb-1.5">
-          <span className="truncate font-medium text-accent-sky">
-            {project.category?.name || project.project_type}
+  const creatorName = project.owner?.full_name || creatorFallback;
+  const media = (
+    <div className="relative aspect-[16/10] w-full overflow-hidden bg-bg-secondary">
+      {safeCover && !imgError ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={safeCover}
+          alt={project.title}
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          className="h-full w-full object-cover transition-transform duration-200 ease-out group-hover:scale-[1.03]"
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-bg-elevated to-bg-secondary px-4 text-center text-text-subtle">
+          <Layers className="h-5 w-5 text-accent-sky/70" />
+          <span className="line-clamp-1 text-xs font-medium text-text-muted">
+            {project.project_type}
           </span>
-          <span className="shrink-0">{project.project_type}</span>
+        </div>
+      )}
+
+      {showActions && isAuthenticated && !onSelect && (
+        <button
+          type="button"
+          onClick={handleBookmark}
+          aria-label={bookmarked ? "Remove bookmark" : "Bookmark project"}
+          className={cn(
+            "absolute right-2.5 top-2.5 inline-flex h-8 w-8 items-center justify-center rounded-lg border backdrop-blur-sm transition-opacity cursor-pointer",
+            bookmarked
+              ? "border-accent bg-accent text-accent-fg opacity-100"
+              : "border-border-main/80 bg-bg-main/80 text-text-main opacity-0 group-hover:opacity-100 focus:opacity-100"
+          )}
+        >
+          <Bookmark className={cn("h-3.5 w-3.5", bookmarked && "fill-current")} />
+        </button>
+      )}
+    </div>
+  );
+
+  const details = (
+    <div className="flex flex-1 flex-col p-3.5">
+      <h3 className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-text-main transition-colors group-hover:text-accent">
+        {project.title}
+      </h3>
+
+      <div className="mt-1 flex items-center gap-1.5 truncate text-[12px] text-text-muted">
+        <span className="truncate">{project.category?.name || project.project_type}</span>
+        <span aria-hidden="true" className="text-text-subtle">
+          ·
+        </span>
+        <span className="truncate">{project.project_type}</span>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between gap-2 text-[11.5px] text-text-muted">
+        <div className="flex min-w-0 items-center gap-1.5">
+          <Avatar
+            src={project.owner?.avatar_url}
+            name={creatorName}
+            size="xs"
+            className="h-5 w-5 text-[9px]"
+          />
+          <span className="truncate font-medium text-text-muted">{creatorName}</span>
         </div>
 
-        <Link href={`/projects/${project.slug}`} className="group/title">
-          <h3 className="text-base font-semibold text-text-main line-clamp-1 group-hover/title:text-accent transition-colors">
-            {project.title}
-          </h3>
-        </Link>
-
-        <p className="mt-1 text-sm text-text-muted line-clamp-2 flex-1">
-          {project.tagline}
-        </p>
-
-        {project.technologies && project.technologies.length > 0 && (
-          <div className="mt-3 flex flex-wrap gap-1.5">
-            {project.technologies.slice(0, 3).map((tech) => (
-              <span
-                key={tech.id}
-                className="rounded border border-border-subtle bg-bg-secondary px-2 py-0.5 font-mono text-[11px] text-text-muted"
-              >
-                {tech.name}
-              </span>
-            ))}
-            {project.technologies.length > 3 && (
-              <span className="rounded border border-border-subtle bg-bg-secondary px-1.5 py-0.5 text-[11px] text-text-subtle">
-                +{project.technologies.length - 3}
-              </span>
-            )}
-          </div>
-        )}
-
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-border-subtle pt-3">
-          {project.owner ? (
-            <Link
-              href={`/u/${project.owner.username}`}
-              className="flex min-w-0 items-center gap-2 hover:opacity-80 transition-opacity"
+        <div className="flex shrink-0 items-center gap-2.5 tabular-nums text-text-subtle">
+          <span className="inline-flex items-center gap-1" title="Views">
+            <Eye className="h-3.5 w-3.5" />
+            {formatCompactNumber(project.views_count || 0)}
+          </span>
+          {showActions && isAuthenticated && !onSelect ? (
+            <button
+              type="button"
+              onClick={handleLike}
+              aria-label={liked ? "Unlike project" : "Like project"}
+              className={cn(
+                "inline-flex items-center gap-1 transition-colors cursor-pointer",
+                liked ? "text-error" : "hover:text-text-main"
+              )}
             >
-              <Avatar
-                src={project.owner.avatar_url}
-                name={project.owner.full_name}
-                size="xs"
-              />
-              <span className="truncate text-xs font-medium text-text-main">
-                {project.owner.full_name}
-              </span>
-            </Link>
+              <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
+              {formatCompactNumber(likesCount)}
+            </button>
           ) : (
-            <span className="text-xs text-text-subtle">Student Builder</span>
-          )}
-
-          <div className="flex shrink-0 items-center gap-3 text-xs text-text-muted">
-            <span className="inline-flex items-center gap-1" title="Views">
-              <Eye className="h-3.5 w-3.5" />
-              {formatCompactNumber(project.views_count || 0)}
+            <span className="inline-flex items-center gap-1" title="Likes">
+              <Heart className="h-3.5 w-3.5" />
+              {formatCompactNumber(likesCount)}
             </span>
-            {showActions && isAuthenticated ? (
-              <button
-                type="button"
-                onClick={handleLike}
-                aria-label={liked ? "Unlike project" : "Like project"}
-                className={cn(
-                  "inline-flex items-center gap-1 transition-colors cursor-pointer",
-                  liked ? "text-error" : "hover:text-text-main"
-                )}
-              >
-                <Heart className={cn("h-3.5 w-3.5", liked && "fill-current")} />
-                {formatCompactNumber(likesCount)}
-              </button>
-            ) : (
-              <span className="inline-flex items-center gap-1" title="Likes">
-                <Heart className="h-3.5 w-3.5" />
-                {formatCompactNumber(likesCount)}
-              </span>
-            )}
-          </div>
+          )}
         </div>
       </div>
+    </div>
+  );
+
+  if (onSelect) {
+    return (
+      <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-bg-card transition-colors duration-150 hover:border-accent/50">
+        <button
+          type="button"
+          onClick={() => onSelect(project)}
+          className="flex h-full w-full flex-col text-left cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-inset"
+        >
+          {media}
+          {details}
+        </button>
+      </article>
+    );
+  }
+
+  return (
+    <article className="group flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-bg-card transition-colors duration-150 hover:border-accent/50">
+      <Link href={`/projects/${project.slug}`} className="flex h-full flex-col">
+        {media}
+        {details}
+      </Link>
     </article>
   );
 }

@@ -30,32 +30,34 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
   const [menuOpen, setMenuOpen] = React.useState(false);
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-bg-main/85 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-8">
-          <Logo />
-          <nav aria-label="Main navigation" className="hidden md:flex items-center gap-1">
-            {NAV_LINKS.map((link) => {
-              const active = pathname === link.href || pathname.startsWith(`${link.href}/`);
-              return (
-                <Link
-                  key={link.href}
-                  href={link.href}
-                  className={cn(
-                    "rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                    active
-                      ? "bg-bg-elevated text-text-main"
-                      : "text-text-muted hover:bg-surface-hover hover:text-text-main"
-                  )}
-                >
-                  {link.label}
-                </Link>
-              );
-            })}
-          </nav>
-        </div>
+    <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-bg-main/90 backdrop-blur-md">
+      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+        <Logo />
 
-        <div className="flex items-center gap-2.5">
+        <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7">
+          {NAV_LINKS.map((link) => {
+            const active =
+              link.href === "/explore"
+                ? pathname === "/" || pathname === "/explore" || pathname.startsWith("/explore/")
+                : pathname === link.href || pathname.startsWith(`${link.href}/`);
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={cn(
+                  "whitespace-nowrap shrink-0 text-sm font-medium transition-colors",
+                  active
+                    ? "text-text-main underline decoration-accent decoration-2 underline-offset-8"
+                    : "text-text-muted hover:text-text-main"
+                )}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-2.5">
           <ThemeToggle />
 
           {profile ? (
@@ -71,11 +73,11 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notifications"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-main bg-bg-secondary text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
+                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifications > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-accent px-1 text-[10px] font-bold text-accent-fg">
                     {unreadNotifications > 9 ? "9+" : unreadNotifications}
                   </span>
                 )}
@@ -152,12 +154,15 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
               </div>
             </>
           ) : (
-            <div className="hidden md:flex items-center gap-2">
-              <Link href="/login" className={buttonClasses("ghost", "sm")}>
-                Log In
+            <div className="hidden md:flex items-center gap-3">
+              <Link
+                href="/login"
+                className="whitespace-nowrap shrink-0 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
+              >
+                Sign In
               </Link>
-              <Link href="/signup" className={buttonClasses("primary", "sm")}>
-                Join ProjectFolio
+              <Link href="/signup" className={buttonClasses("primary", "sm", "h-9 px-4")}>
+                Get Started Free
               </Link>
             </div>
           )}
@@ -237,14 +242,14 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
                   onClick={() => setMobileOpen(false)}
                   className={buttonClasses("secondary", "md", "w-full")}
                 >
-                  Log In
+                  Sign In
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileOpen(false)}
                   className={buttonClasses("primary", "md", "w-full")}
                 >
-                  Join ProjectFolio
+                  Get Started Free
                 </Link>
               </>
             )}
