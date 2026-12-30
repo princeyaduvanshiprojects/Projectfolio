@@ -68,16 +68,8 @@ export function NavbarClient({
           {isAuthenticated ? (
             <>
               <Link
-                href="/dashboard"
-                className={cn(buttonClasses("outline", "sm"), "hidden sm:inline-flex whitespace-nowrap shrink-0")}
-              >
-                <LayoutDashboard className="h-4 w-4" />
-                <span>Dashboard</span>
-              </Link>
-
-              <Link
                 href="/dashboard/projects/new"
-                className={cn(buttonClasses("primary", "sm"), "hidden lg:inline-flex whitespace-nowrap shrink-0")}
+                className={cn(buttonClasses("primary", "sm"), "hidden sm:inline-flex whitespace-nowrap shrink-0")}
               >
                 <Plus className="h-4 w-4" />
                 <span>Showcase Project</span>
@@ -131,20 +123,20 @@ export function NavbarClient({
                           </p>
                         </div>
                         <Link
-                          href="/dashboard"
-                          onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
-                        >
-                          <LayoutDashboard className="h-4 w-4 text-text-muted" />
-                          Dashboard
-                        </Link>
-                        <Link
                           href={`/u/${profile.username}`}
                           onClick={() => setMenuOpen(false)}
                           className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
                         >
                           <User className="h-4 w-4 text-text-muted" />
                           Public Profile
+                        </Link>
+                        <Link
+                          href="/dashboard"
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
+                        >
+                          <LayoutDashboard className="h-4 w-4 text-text-muted" />
+                          Dashboard
                         </Link>
                         {profile.role === "admin" && (
                           <Link
@@ -227,24 +219,24 @@ export function NavbarClient({
           <div className="mt-3 border-t border-border-subtle pt-3 flex flex-col gap-2">
             {isAuthenticated ? (
               <>
-                <Link
-                  href="/dashboard"
-                  onClick={() => setMobileOpen(false)}
-                  className={buttonClasses("secondary", "md", "w-full justify-start")}
-                >
-                  <LayoutDashboard className="h-4 w-4" />
-                  Dashboard
-                </Link>
                 {profile && (
                   <Link
                     href={`/u/${profile.username}`}
                     onClick={() => setMobileOpen(false)}
-                    className={buttonClasses("outline", "md", "w-full justify-start")}
+                    className={buttonClasses("secondary", "md", "w-full justify-start")}
                   >
                     <User className="h-4 w-4" />
                     Public Profile
                   </Link>
                 )}
+                <Link
+                  href="/dashboard"
+                  onClick={() => setMobileOpen(false)}
+                  className={buttonClasses("outline", "md", "w-full justify-start")}
+                >
+                  <LayoutDashboard className="h-4 w-4" />
+                  Dashboard
+                </Link>
                 {profile?.role === "admin" && (
                   <Link
                     href="/admin"
