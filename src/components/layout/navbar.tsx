@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Database } from "lucide-react";
 
 export async function Navbar() {
-  const { profile, unreadNotifications, supabaseConfigured } =
+  const { userId, profile, unreadNotifications, supabaseConfigured } =
     await getCurrentUserAndProfile();
 
   return (
@@ -19,16 +19,24 @@ export async function Navbar() {
             </code>
             <span>and</span>
             <code className="break-all rounded bg-bg-card/80 px-1.5 py-0.5 font-mono text-[11px] text-text-main">
+              NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+            </code>
+            <span>(or</span>
+            <code className="break-all rounded bg-bg-card/80 px-1.5 py-0.5 font-mono text-[11px] text-text-main">
               NEXT_PUBLIC_SUPABASE_ANON_KEY
             </code>
-            <span>to enable live Auth, PostgreSQL &amp; Storage.</span>
+            <span>) to enable live Auth, PostgreSQL &amp; Storage.</span>
             <Link href="/how-it-works" className="underline hover:opacity-80 whitespace-nowrap">
               See setup
             </Link>
           </div>
         </div>
       )}
-      <NavbarClient profile={profile} unreadNotifications={unreadNotifications} />
+      <NavbarClient
+        isAuthenticated={Boolean(userId)}
+        profile={profile}
+        unreadNotifications={unreadNotifications}
+      />
     </>
   );
 }

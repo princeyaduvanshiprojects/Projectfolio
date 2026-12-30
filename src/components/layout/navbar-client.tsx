@@ -20,11 +20,16 @@ const NAV_LINKS = [
 ];
 
 interface NavbarClientProps {
+  isAuthenticated: boolean;
   profile: Profile | null;
   unreadNotifications: number;
 }
 
-export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps) {
+export function NavbarClient({
+  isAuthenticated,
+  profile,
+  unreadNotifications,
+}: NavbarClientProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -60,11 +65,19 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
         <div className="flex shrink-0 items-center gap-2.5">
           <ThemeToggle />
 
-          {profile ? (
+          {isAuthenticated ? (
             <>
               <Link
+                href="/dashboard"
+                className={cn(buttonClasses("outline", "sm"), "hidden sm:inline-flex whitespace-nowrap shrink-0")}
+              >
+                <LayoutDashboard className="h-4 w-4" />
+                <span>Dashboard</span>
+              </Link>
+
+              <Link
                 href="/dashboard/projects/new"
-                className={cn(buttonClasses("primary", "sm"), "hidden sm:inline-flex")}
+                className={cn(buttonClasses("primary", "sm"), "hidden lg:inline-flex whitespace-nowrap shrink-0")}
               >
                 <Plus className="h-4 w-4" />
                 <span>Showcase Project</span>
@@ -83,75 +96,90 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
                 )}
               </Link>
 
-              <div className="relative hidden md:block">
-                <button
-                  type="button"
-                  onClick={() => setMenuOpen((o) => !o)}
-                  aria-expanded={menuOpen}
-                  aria-label="Open account menu"
-                  className="flex items-center gap-2 rounded-lg border border-border-main bg-bg-secondary p-1 pr-2.5 hover:bg-surface-hover transition-colors cursor-pointer"
-                >
-                  <Avatar src={profile.avatar_url} name={profile.full_name} size="xs" />
-                  <span className="text-xs font-medium text-text-main max-w-[110px] truncate">
-                    @{profile.username}
-                  </span>
-                </button>
-
-                {menuOpen && (
-                  <>
-                    <div
-                      className="fixed inset-0 z-10"
-                      onClick={() => setMenuOpen(false)}
-                      aria-hidden="true"
+              {profile ? (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setMenuOpen((o) => !o)}
+                    aria-expanded={menuOpen}
+                    aria-label="Open account menu"
+                    title={profile.full_name || "Account"}
+                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-main bg-bg-secondary p-0.5 hover:border-accent/60 hover:ring-2 hover:ring-accent/25 transition-all cursor-pointer"
+                  >
+                    <Avatar
+                      src={profile.avatar_url}
+                      name={profile.full_name}
+                      size="sm"
+                      className="h-full w-full border-0"
                     />
-                    <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-border-main bg-bg-card p-1.5 shadow-xl">
-                      <div className="px-3 py-2 border-b border-border-subtle mb-1">
-                        <p className="text-sm font-semibold text-text-main truncate">
-                          {profile.full_name}
-                        </p>
-                        <p className="text-xs text-text-muted truncate">
-                          @{profile.username}
-                        </p>
-                      </div>
-                      <Link
-                        href="/dashboard"
+                  </button>
+
+                  {menuOpen && (
+                    <>
+                      <div
+                        className="fixed inset-0 z-10"
                         onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
-                      >
-                        <LayoutDashboard className="h-4 w-4 text-text-muted" />
-                        Dashboard
-                      </Link>
-                      <Link
-                        href={`/u/${profile.username}`}
-                        onClick={() => setMenuOpen(false)}
-                        className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
-                      >
-                        <User className="h-4 w-4 text-text-muted" />
-                        Public Profile
-                      </Link>
-                      {profile.role === "admin" && (
+                        aria-hidden="true"
+                      />
+                      <div className="absolute right-0 z-20 mt-2 w-56 rounded-xl border border-border-main bg-bg-card p-1.5 shadow-xl">
+                        <div className="px-3 py-2 border-b border-border-subtle mb-1">
+                          <p className="text-sm font-semibold text-text-main truncate">
+                            {profile.full_name}
+                          </p>
+                          <p className="text-xs text-text-muted truncate">
+                            @{profile.username}
+                          </p>
+                        </div>
                         <Link
-                          href="/admin"
+                          href="/dashboard"
                           onClick={() => setMenuOpen(false)}
-                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-accent hover:bg-accent/10"
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
                         >
-                          <Shield className="h-4 w-4" />
-                          Admin Console
+                          <LayoutDashboard className="h-4 w-4 text-text-muted" />
+                          Dashboard
                         </Link>
-                      )}
-                      <form action={signOutAction} className="mt-1 border-t border-border-subtle pt-1">
-                        <button
-                          type="submit"
-                          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-error hover:bg-error/10 cursor-pointer"
+                        <Link
+                          href={`/u/${profile.username}`}
+                          onClick={() => setMenuOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-text-main hover:bg-surface-hover"
                         >
-                          <LogOut className="h-4 w-4" />
-                          Log Out
-                        </button>
-                      </form>
-                    </div>
-                  </>
-                )}
-              </div>
+                          <User className="h-4 w-4 text-text-muted" />
+                          Public Profile
+                        </Link>
+                        {profile.role === "admin" && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setMenuOpen(false)}
+                            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-accent hover:bg-accent/10"
+                          >
+                            <Shield className="h-4 w-4" />
+                            Admin Console
+                          </Link>
+                        )}
+                        <form action={signOutAction} className="mt-1 border-t border-border-subtle pt-1">
+                          <button
+                            type="submit"
+                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-error hover:bg-error/10 cursor-pointer"
+                          >
+                            <LogOut className="h-4 w-4" />
+                            Log Out
+                          </button>
+                        </form>
+                      </div>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <form action={signOutAction} className="hidden md:block">
+                  <button
+                    type="submit"
+                    className={cn(buttonClasses("ghost", "sm"), "text-error whitespace-nowrap shrink-0")}
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Log Out
+                  </button>
+                </form>
+              )}
             </>
           ) : (
             <div className="hidden md:flex items-center gap-3">
@@ -159,10 +187,10 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
                 href="/login"
                 className="whitespace-nowrap shrink-0 text-sm font-medium text-text-muted hover:text-text-main transition-colors"
               >
-                Sign In
+                Log In
               </Link>
-              <Link href="/signup" className={buttonClasses("primary", "sm", "h-9 px-4")}>
-                Get Started Free
+              <Link href="/signup" className={buttonClasses("primary", "sm", "h-9 px-4 whitespace-nowrap shrink-0")}>
+                Sign Up
               </Link>
             </div>
           )}
@@ -197,7 +225,7 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
             </Link>
           ))}
           <div className="mt-3 border-t border-border-subtle pt-3 flex flex-col gap-2">
-            {profile ? (
+            {isAuthenticated ? (
               <>
                 <Link
                   href="/dashboard"
@@ -207,15 +235,17 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
                   <LayoutDashboard className="h-4 w-4" />
                   Dashboard
                 </Link>
-                <Link
-                  href={`/u/${profile.username}`}
-                  onClick={() => setMobileOpen(false)}
-                  className={buttonClasses("outline", "md", "w-full justify-start")}
-                >
-                  <User className="h-4 w-4" />
-                  Public Profile
-                </Link>
-                {profile.role === "admin" && (
+                {profile && (
+                  <Link
+                    href={`/u/${profile.username}`}
+                    onClick={() => setMobileOpen(false)}
+                    className={buttonClasses("outline", "md", "w-full justify-start")}
+                  >
+                    <User className="h-4 w-4" />
+                    Public Profile
+                  </Link>
+                )}
+                {profile?.role === "admin" && (
                   <Link
                     href="/admin"
                     onClick={() => setMobileOpen(false)}
@@ -242,14 +272,14 @@ export function NavbarClient({ profile, unreadNotifications }: NavbarClientProps
                   onClick={() => setMobileOpen(false)}
                   className={buttonClasses("secondary", "md", "w-full")}
                 >
-                  Sign In
+                  Log In
                 </Link>
                 <Link
                   href="/signup"
                   onClick={() => setMobileOpen(false)}
                   className={buttonClasses("primary", "md", "w-full")}
                 >
-                  Get Started Free
+                  Sign Up
                 </Link>
               </>
             )}

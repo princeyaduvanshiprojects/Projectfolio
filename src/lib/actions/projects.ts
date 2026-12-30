@@ -386,15 +386,41 @@ async function resolveAnonymousVisitorIdentifier(): Promise<string> {
   return hashVisitorKey(`vid:${newVisitorId}`);
 }
 
-export async function recordProjectViewAction(projectId: string) {
-  if (!isSupabaseConfigured() || !UUID_PATTERN.test(projectId)) return;
+let warnedMissingViewTrackingConfig = false;
+
+export type RecordProjectViewResult =
+  | { recorded: true }
+  | {
+      recorded: false;
+      reason:
+        | "invalid_project"
+        | "missing_config"
+        | "lookup_failed"
+        | "not_eligible"
+        | "owner_self_view"
+        | "rpc_failed"
+        | "unexpected_error";
+    };
+
+export async function recordProjectViewAction(
+  projectId: string
+): Promise<RecordProjectViewResult> {
+  if (!isSupabaseConfigured() || !UUID_PATTERN.test(projectId)) {
+    return { recorded: false, reason: "invalid_project" };
+  }
 
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!serviceRoleKey || !supabaseUrl) {
     // Fail closed until server-only SUPABASE_SERVICE_ROLE_KEY is configured,
     // since increment_project_view is restricted to service_role.
-    return;
+    if (!warnedMissingViewTrackingConfig) {
+      warnedMissingViewTrackingConfig = true;
+      console.warn(
+        "[recordProjectViewAction] View tracking paused: server-only SUPABASE_SERVICE_ROLE_KEY or NEXT_PUBLIC_SUPABASE_URL is missing."
+      );
+    }
+    return { recorded: false, reason: "missing_config" };
   }
 
   try {
@@ -403,23 +429,32 @@ export async function recordProjectViewAction(projectId: string) {
       data: { user },
     } = await supabase.auth.getUser();
 
-    const { data: project } = await supabase
+    const { data: project, error: projectError } = await supabase
       .from("projects")
       .select("owner_id, is_draft, visibility")
       .eq("id", projectId)
       .maybeSingle();
+
+    if (projectError) {
+      console.error("[recordProjectViewAction] Project lookup failed", {
+        projectId,
+        code: projectError.code,
+        message: projectError.message,
+      });
+      return { recorded: false, reason: "lookup_failed" };
+    }
 
     if (
       !project ||
       project.is_draft ||
       (project.visibility !== "public" && project.visibility !== "unlisted")
     ) {
-      return;
+      return { recorded: false, reason: "not_eligible" };
     }
 
     // Skip owner self-views (auth.uid() is NULL inside the service_role RPC call)
     if (user && project.owner_id === user.id) {
-      return;
+      return { recorded: false, reason: "owner_self_view" };
     }
 
     const visitorIdentifier = user
@@ -433,12 +468,32 @@ export async function recordProjectViewAction(projectId: string) {
       auth: { autoRefreshToken: false, persistSession: false },
     });
 
-    await admin.rpc("increment_project_view", {
+    const { error: rpcError } = await admin.rpc("increment_project_view", {
       p_project_id: projectId,
       p_visitor_identifier: visitorIdentifier,
       p_referrer: null,
     });
-  } catch {
-    // Non-blocking analytics
+
+    if (rpcError) {
+      console.error(
+        "[recordProjectViewAction] increment_project_view RPC failed",
+        {
+          projectId,
+          code: rpcError.code,
+          message: rpcError.message,
+          hint: rpcError.hint,
+        }
+      );
+      return { recorded: false, reason: "rpc_failed" };
+    }
+
+    return { recorded: true };
+  } catch (error) {
+    console.error("[recordProjectViewAction] Unexpected error", {
+      projectId,
+      errorName: error instanceof Error ? error.name : "UnknownError",
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
+    return { recorded: false, reason: "unexpected_error" };
   }
 }

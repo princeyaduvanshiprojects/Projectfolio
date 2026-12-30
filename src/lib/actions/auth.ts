@@ -31,7 +31,8 @@ export async function signUpAction(formData: {
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      error: "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to connect.",
+      error:
+        "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) to connect.",
     };
   }
 
@@ -70,7 +71,8 @@ export async function loginAction(formData: {
   if (!isSupabaseConfigured()) {
     return {
       ok: false,
-      error: "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to connect.",
+      error:
+        "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY) to connect.",
     };
   }
 
@@ -106,11 +108,46 @@ export async function loginAction(formData: {
 
   revalidatePath("/", "layout");
   const redirectTo =
-    profile && !profile.onboarding_completed
+    !profile || !profile.onboarding_completed
       ? "/onboarding"
       : getSafeRedirectPath(formData.next, "/dashboard");
 
   return { ok: true, data: { redirectTo } };
+}
+
+export async function resendVerificationEmailAction(formData: {
+  email: string;
+}): Promise<ActionResult> {
+  if (!isSupabaseConfigured()) {
+    return {
+      ok: false,
+      error:
+        "Supabase is not configured yet. Add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY (or NEXT_PUBLIC_SUPABASE_ANON_KEY).",
+    };
+  }
+
+  const parsed = forgotPasswordSchema.safeParse(formData);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: "Enter a valid email address.",
+      fieldErrors: parsed.error.flatten().fieldErrors,
+    };
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({
+    type: "signup",
+    email: parsed.data.email,
+    options: {
+      emailRedirectTo: `${getSiteUrl()}/auth/callback?next=/onboarding`,
+    },
+  });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+  return { ok: true };
 }
 
 export async function signOutAction() {
@@ -161,6 +198,17 @@ export async function resetPasswordAction(formData: {
   }
 
   const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return {
+      ok: false,
+      error:
+        "Your password reset session has expired or is missing. Request a new reset link and try again.",
+    };
+  }
+
   const { error } = await supabase.auth.updateUser({
     password: parsed.data.password,
   });
@@ -191,36 +239,107 @@ export async function completeOnboardingAction(rawInput: unknown): Promise<Actio
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Please log in first." };
 
+  const { data: existingProfile, error: lookupError } = await supabase
+    .from("profiles")
+    .select("id, onboarding_completed, terms_accepted_at, is_suspended")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (lookupError) {
+    return { ok: false, error: lookupError.message };
+  }
+
+  if (existingProfile?.is_suspended) {
+    return {
+      ok: false,
+      error: "This account has been suspended. Contact support for help.",
+    };
+  }
+
   const skillsArray = (parsed.data.skills || "")
     .split(",")
     .map((s) => s.trim())
     .filter(Boolean)
     .slice(0, 25);
 
-  const { error } = await supabase
-    .from("profiles")
-    .update({
-      full_name: parsed.data.full_name,
-      username: parsed.data.username.toLowerCase(),
-      education: parsed.data.education,
-      institution: parsed.data.institution,
-      specialization: parsed.data.specialization,
-      academic_year: parsed.data.academic_year,
-      graduation_year: parsed.data.graduation_year,
-      headline: parsed.data.headline || null,
-      bio: parsed.data.bio || null,
-      location: parsed.data.location || null,
-      skills: skillsArray,
-      onboarding_completed: true,
+  const profileFields = {
+    full_name: parsed.data.full_name,
+    username: parsed.data.username.toLowerCase(),
+    education: parsed.data.education,
+    institution: parsed.data.institution,
+    specialization: parsed.data.specialization,
+    academic_year: parsed.data.academic_year,
+    graduation_year: parsed.data.graduation_year,
+    headline: parsed.data.headline || null,
+    bio: parsed.data.bio || null,
+    location: parsed.data.location || null,
+    skills: skillsArray,
+    onboarding_completed: true,
+  };
+
+  if (!existingProfile) {
+    const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!serviceRoleKey || !supabaseUrl) {
+      return {
+        ok: false,
+        error:
+          "Your student profile record could not be initialized automatically. Please try signing in again or contact support.",
+      };
+    }
+
+    const { createClient: createAdminClient } = await import("@supabase/supabase-js");
+    const admin = createAdminClient(supabaseUrl, serviceRoleKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+    });
+
+    const { error: insertError } = await admin.from("profiles").insert({
+      id: user.id,
+      role: "student",
+      is_suspended: false,
+      ...profileFields,
       terms_accepted_at: new Date().toISOString(),
-    })
-    .eq("id", user.id);
+    });
+
+    if (insertError) {
+      if (insertError.code === "23505") {
+        return {
+          ok: false,
+          error: "That username is already taken. Try another one.",
+        };
+      }
+      return { ok: false, error: insertError.message };
+    }
+
+    revalidatePath("/", "layout");
+    return { ok: true };
+  }
+
+  // Preserve an existing terms_accepted_at timestamp to satisfy the
+  // enforce_profile_update_guard trigger from migration 0004.
+  const updatePayload = existingProfile.terms_accepted_at
+    ? profileFields
+    : { ...profileFields, terms_accepted_at: new Date().toISOString() };
+
+  const { data: updated, error } = await supabase
+    .from("profiles")
+    .update(updatePayload)
+    .eq("id", user.id)
+    .select("id")
+    .maybeSingle();
 
   if (error) {
     if (error.code === "23505") {
       return { ok: false, error: "That username is already taken. Try another one." };
     }
     return { ok: false, error: error.message };
+  }
+
+  if (!updated) {
+    return {
+      ok: false,
+      error: "Could not save your student profile. Please refresh and try again.",
+    };
   }
 
   revalidatePath("/", "layout");

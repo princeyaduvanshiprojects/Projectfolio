@@ -28,24 +28,29 @@ export default function ForgotPasswordPage() {
 
   if (sent) {
     return (
-      <div className="space-y-4 rounded-xl border border-border-main bg-bg-card p-6 text-center">
+      <div className="space-y-4 rounded-2xl border border-border-main bg-bg-card/85 p-6 text-center shadow-xl shadow-black/20 backdrop-blur-sm sm:p-8">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-success/15 text-success">
           <CheckCircle2 className="h-6 w-6" />
         </div>
         <h1 className="text-xl font-bold text-text-main">Check your email</h1>
-        <p className="text-sm text-text-muted">
+        <p className="text-sm text-text-muted leading-relaxed">
           We sent a password reset link to <strong className="text-text-main">{email}</strong>.
-          Open the link to set a new password.
+          Open the link to set a new password. If you don&apos;t see it, check your spam folder.
         </p>
-        <Link href="/login" className="inline-block text-sm font-medium text-accent hover:underline">
-          Back to login
-        </Link>
+        <div className="flex flex-col gap-2 border-t border-border-subtle pt-4">
+          <Button variant="secondary" className="w-full" onClick={() => setSent(false)}>
+            Try another email
+          </Button>
+          <Link href="/login" className="inline-block text-sm font-medium text-accent hover:underline">
+            Back to Log In
+          </Link>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 rounded-2xl border border-border-main bg-bg-card/85 p-6 shadow-xl shadow-black/20 backdrop-blur-sm sm:p-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-main">
           Reset your password
@@ -56,7 +61,10 @@ export default function ForgotPasswordPage() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
         </div>
@@ -69,6 +77,7 @@ export default function ForgotPasswordPage() {
             id="reset-email"
             type="email"
             required
+            autoComplete="email"
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
@@ -89,7 +98,7 @@ export default function ForgotPasswordPage() {
         </Button>
       </form>
 
-      <p className="text-center text-sm text-text-muted">
+      <p className="border-t border-border-subtle pt-4 text-center text-sm text-text-muted">
         Remembered it?{" "}
         <Link href="/login" className="font-medium text-accent hover:underline">
           Log in

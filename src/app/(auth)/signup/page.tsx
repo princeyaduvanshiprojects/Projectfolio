@@ -3,12 +3,10 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { signUpAction } from "@/lib/actions/auth";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 export default function SignupPage() {
   const router = useRouter();
@@ -18,11 +16,15 @@ export default function SignupPage() {
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [acceptTerms, setAcceptTerms] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
+  const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setSuccessMsg(null);
+    setFieldErrors({});
     setLoading(true);
     const res = await signUpAction({
       fullName,
@@ -35,34 +37,22 @@ export default function SignupPage() {
 
     if (!res.ok) {
       setError(res.error || "Unable to create account.");
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
       return;
     }
 
     if (res.data?.needsVerification) {
-      router.push(`/verify-email?email=${encodeURIComponent(email)}`);
+      setSuccessMsg("Account created! Redirecting to email verification...");
+      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
     } else {
+      setSuccessMsg("Account created! Continuing to onboarding...");
       router.push("/onboarding");
       router.refresh();
     }
   }
 
-  async function handleGoogleSignup() {
-    if (!isSupabaseConfigured()) {
-      setError("Supabase is not configured yet.");
-      return;
-    }
-    const supabase = createClient();
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
-      },
-    });
-    if (oauthErr) setError(oauthErr.message);
-  }
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 rounded-2xl border border-border-main bg-bg-card/85 p-6 shadow-xl shadow-black/20 backdrop-blur-sm sm:p-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-main">
           Join ProjectFolio
@@ -73,9 +63,22 @@ export default function SignupPage() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {successMsg && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{successMsg}</span>
         </div>
       )}
 
@@ -90,7 +93,11 @@ export default function SignupPage() {
             placeholder="Aarav Sharma"
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
+            aria-invalid={Boolean(fieldErrors.fullName)}
           />
+          {fieldErrors.fullName?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.fullName[0]}</p>
+          )}
         </div>
 
         <div>
@@ -103,7 +110,11 @@ export default function SignupPage() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(fieldErrors.email)}
           />
+          {fieldErrors.email?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.email[0]}</p>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -118,7 +129,11 @@ export default function SignupPage() {
               placeholder="Min. 8 chars"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.password)}
             />
+            {fieldErrors.password?.[0] && (
+              <p className="mt-1 text-xs text-error">{fieldErrors.password[0]}</p>
+            )}
           </div>
           <div>
             <Label htmlFor="signup-confirm">Confirm password</Label>
@@ -131,35 +146,49 @@ export default function SignupPage() {
               placeholder="Repeat password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
             />
+            {fieldErrors.confirmPassword?.[0] && (
+              <p className="mt-1 text-xs text-error">{fieldErrors.confirmPassword[0]}</p>
+            )}
           </div>
         </div>
 
-        <label className="flex items-start gap-2.5 text-xs text-text-muted cursor-pointer">
-          <input
-            type="checkbox"
-            checked={acceptTerms}
-            onChange={(e) => setAcceptTerms(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
-          />
-          <span>
-            I am studying or graduated from an engineering/technology program and agree to the{" "}
-            <Link href="/terms" className="text-accent hover:underline">
-              Terms
-            </Link>{" "}
-            and{" "}
-            <Link href="/guidelines" className="text-accent hover:underline">
-              Community Guidelines
-            </Link>
-            .
-          </span>
-        </label>
+        <div>
+          <label className="flex cursor-pointer items-start gap-2.5 text-xs text-text-muted">
+            <input
+              type="checkbox"
+              checked={acceptTerms}
+              onChange={(e) => setAcceptTerms(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
+            />
+            <span>
+              I am studying or graduated from an engineering/technology program and agree to the{" "}
+              <Link href="/terms" className="text-accent hover:underline">
+                Terms
+              </Link>{" "}
+              and{" "}
+              <Link href="/guidelines" className="text-accent hover:underline">
+                Community Guidelines
+              </Link>
+              .
+            </span>
+          </label>
+          {fieldErrors.acceptTerms?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.acceptTerms[0]}</p>
+          )}
+        </div>
 
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading || Boolean(successMsg)}>
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
               Creating account...
+            </>
+          ) : successMsg ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Redirecting...
             </>
           ) : (
             <>
@@ -170,20 +199,7 @@ export default function SignupPage() {
         </Button>
       </form>
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border-subtle" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-bg-main px-2 text-text-subtle">or sign up with</span>
-        </div>
-      </div>
-
-      <Button variant="secondary" className="w-full" onClick={handleGoogleSignup}>
-        Continue with Google
-      </Button>
-
-      <p className="text-center text-sm text-text-muted">
+      <p className="border-t border-border-subtle pt-4 text-center text-sm text-text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-accent hover:text-accent-hover">
           Log in

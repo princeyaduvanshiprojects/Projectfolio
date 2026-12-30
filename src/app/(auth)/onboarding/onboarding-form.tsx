@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ArrowRight, GraduationCap, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, GraduationCap, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { completeOnboardingAction } from "@/lib/actions/auth";
@@ -31,11 +31,14 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
   const [skills, setSkills] = React.useState((profile?.skills || []).join(", "));
   const [acceptTerms, setAcceptTerms] = React.useState(Boolean(profile?.terms_accepted_at));
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
+  const [redirecting, setRedirecting] = React.useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setLoading(true);
     const res = await completeOnboardingAction({
       full_name: fullName,
@@ -55,9 +58,11 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
 
     if (!res.ok) {
       setError(res.error || "Could not complete onboarding.");
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
       return;
     }
 
+    setRedirecting(true);
     router.push("/dashboard");
     router.refresh();
   }
@@ -72,9 +77,22 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {redirecting && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Profile saved! Taking you to your dashboard...</span>
         </div>
       )}
 
@@ -87,7 +105,11 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             placeholder="Priya Nair"
+            aria-invalid={Boolean(fieldErrors.full_name)}
           />
+          {fieldErrors.full_name?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.full_name[0]}</p>
+          )}
         </div>
         <div>
           <Label htmlFor="onb-username">Unique username</Label>
@@ -97,7 +119,11 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
             value={username}
             onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
             placeholder="priya-nair"
+            aria-invalid={Boolean(fieldErrors.username)}
           />
+          {fieldErrors.username?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.username[0]}</p>
+          )}
         </div>
       </div>
 
@@ -209,24 +235,34 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
         />
       </div>
 
-      <label className="flex items-start gap-2.5 text-xs text-text-muted cursor-pointer">
-        <input
-          type="checkbox"
-          required
-          checked={acceptTerms}
-          onChange={(e) => setAcceptTerms(e.target.checked)}
-          className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
-        />
-        <span>
-          I declare that the academic information above is accurate and accept the ProjectFolio Terms &amp; Community Guidelines.
-        </span>
-      </label>
+      <div>
+        <label className="flex items-start gap-2.5 text-xs text-text-muted cursor-pointer">
+          <input
+            type="checkbox"
+            required
+            checked={acceptTerms}
+            onChange={(e) => setAcceptTerms(e.target.checked)}
+            className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
+          />
+          <span>
+            I declare that the academic information above is accurate and accept the ProjectFolio Terms &amp; Community Guidelines.
+          </span>
+        </label>
+        {fieldErrors.accept_terms?.[0] && (
+          <p className="mt-1 text-xs text-error">{fieldErrors.accept_terms[0]}</p>
+        )}
+      </div>
 
-      <Button type="submit" className="w-full" disabled={loading}>
+      <Button type="submit" className="w-full" disabled={loading || redirecting}>
         {loading ? (
           <>
             <Loader2 className="h-4 w-4 animate-spin" />
             Saving profile...
+          </>
+        ) : redirecting ? (
+          <>
+            <Loader2 className="h-4 w-4 animate-spin" />
+            Opening dashboard...
           </>
         ) : (
           <>

@@ -3,12 +3,23 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { AlertCircle, ArrowRight, Loader2 } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { loginAction } from "@/lib/actions/auth";
-import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+function getInitialError(urlError: string | null): string | null {
+  if (urlError === "auth_callback_failed") {
+    return "Email confirmation link is invalid or has expired. Request a new link or try logging in again.";
+  }
+  if (urlError === "supabase_not_configured") {
+    return "Supabase environment variables (NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) are not configured yet.";
+  }
+  if (urlError === "account_suspended") {
+    return "This account has been suspended. Contact support for help.";
+  }
+  return null;
+}
 
 function LoginFormInner() {
   const router = useRouter();
@@ -18,48 +29,32 @@ function LoginFormInner() {
 
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
-  const [error, setError] = React.useState<string | null>(
-    urlError === "auth_callback_failed"
-      ? "Email confirmation or OAuth sign-in could not be completed. Please try again."
-      : urlError === "supabase_not_configured"
-      ? "Supabase environment variables are not configured yet."
-      : null
-  );
+  const [error, setError] = React.useState<string | null>(() => getInitialError(urlError));
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
+  const [redirecting, setRedirecting] = React.useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setLoading(true);
     const res = await loginAction({ email, password, next });
     setLoading(false);
 
     if (!res.ok) {
       setError(res.error || "Unable to sign in.");
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
       return;
     }
+
+    setRedirecting(true);
     router.push(res.data?.redirectTo || "/dashboard");
     router.refresh();
   }
 
-  async function handleGoogleLogin() {
-    if (!isSupabaseConfigured()) {
-      setError("Supabase is not configured yet.");
-      return;
-    }
-    setError(null);
-    const supabase = createClient();
-    const { error: oauthErr } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/onboarding`,
-      },
-    });
-    if (oauthErr) setError(oauthErr.message);
-  }
-
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 rounded-2xl border border-border-main bg-bg-card/85 p-6 shadow-xl shadow-black/20 backdrop-blur-sm sm:p-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-main">
           Welcome back
@@ -70,9 +65,22 @@ function LoginFormInner() {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {redirecting && (
+        <div
+          role="status"
+          className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Signed in successfully. Opening your workspace...</span>
         </div>
       )}
 
@@ -87,11 +95,15 @@ function LoginFormInner() {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            aria-invalid={Boolean(fieldErrors.email)}
           />
+          {fieldErrors.email?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.email[0]}</p>
+          )}
         </div>
 
         <div>
-          <div className="flex items-center justify-between mb-1.5">
+          <div className="mb-1.5 flex items-center justify-between">
             <Label htmlFor="login-password" className="mb-0">
               Password
             </Label>
@@ -110,14 +122,23 @@ function LoginFormInner() {
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            aria-invalid={Boolean(fieldErrors.password)}
           />
+          {fieldErrors.password?.[0] && (
+            <p className="mt-1 text-xs text-error">{fieldErrors.password[0]}</p>
+          )}
         </div>
 
-        <Button type="submit" className="w-full" disabled={loading}>
+        <Button type="submit" className="w-full" disabled={loading || redirecting}>
           {loading ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" />
               Signing in...
+            </>
+          ) : redirecting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Redirecting...
             </>
           ) : (
             <>
@@ -128,50 +149,27 @@ function LoginFormInner() {
         </Button>
       </form>
 
-      <div className="relative">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-border-subtle" />
-        </div>
-        <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-bg-main px-2 text-text-subtle">or continue with</span>
-        </div>
+      <div className="space-y-2 border-t border-border-subtle pt-4 text-center text-sm text-text-muted">
+        <p>
+          New to ProjectFolio?{" "}
+          <Link href="/signup" className="font-medium text-accent hover:text-accent-hover">
+            Create a student account
+          </Link>
+        </p>
+        <p className="text-xs">
+          Need a new confirmation link?{" "}
+          <Link href="/verify-email" className="text-accent-sky hover:underline">
+            Resend verification email
+          </Link>
+        </p>
       </div>
-
-      <Button variant="secondary" className="w-full" onClick={handleGoogleLogin}>
-        <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
-          <path
-            fill="currentColor"
-            d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z"
-          />
-          <path
-            fill="currentColor"
-            d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-          />
-          <path
-            fill="currentColor"
-            d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-          />
-          <path
-            fill="currentColor"
-            d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-          />
-        </svg>
-        Continue with Google
-      </Button>
-
-      <p className="text-center text-sm text-text-muted">
-        New to ProjectFolio?{" "}
-        <Link href="/signup" className="font-medium text-accent hover:text-accent-hover">
-          Create a student account
-        </Link>
-      </p>
     </div>
   );
 }
 
 export default function LoginPage() {
   return (
-    <React.Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-bg-card" />}>
+    <React.Suspense fallback={<div className="h-80 animate-pulse rounded-2xl bg-bg-card" />}>
       <LoginFormInner />
     </React.Suspense>
   );

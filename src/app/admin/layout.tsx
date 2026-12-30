@@ -17,7 +17,7 @@ export default async function AdminLayout({
     redirect("/login?next=/admin");
   }
 
-  if (supabaseConfigured && profile?.role !== "admin") {
+  if (supabaseConfigured && (profile?.role !== "admin" || profile?.is_suspended)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-bg-main p-4">
         <EmptyState
