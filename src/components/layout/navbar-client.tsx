@@ -14,6 +14,7 @@ import type { Profile } from "@/lib/types";
 
 const NAV_LINKS = [
   { href: "/explore", label: "Explore" },
+  { href: "/trending", label: "Trending" },
   { href: "/categories", label: "Categories" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/about", label: "About" },

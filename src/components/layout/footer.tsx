@@ -49,6 +49,11 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link href="/trending" className="hover:text-text-main transition-colors">
+                  Trending Projects
+                </Link>
+              </li>
+              <li>
                 <Link href="/categories" className="hover:text-text-main transition-colors">
                   Categories
                 </Link>

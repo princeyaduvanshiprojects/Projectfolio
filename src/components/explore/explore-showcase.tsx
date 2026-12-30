@@ -12,6 +12,7 @@ import {
   Layers,
   Search,
   SlidersHorizontal,
+  TrendingUp,
   X,
 } from "lucide-react";
 import { ProjectCard } from "@/components/projects/project-card";
@@ -269,22 +270,39 @@ export function ExploreShowcase({
         })}
       </nav>
 
-      {/* Result Summary & Clear Action */}
-      {hasFilters && (
-        <div className="mt-4 flex items-center justify-between text-xs text-text-muted">
-          <span className="tabular-nums">
-            Showing <strong className="text-text-main">{projects.length}</strong> of{" "}
-            <strong className="text-text-main">{total}</strong> projects
-          </span>
-          <button
-            type="button"
-            onClick={clearAll}
-            className="inline-flex items-center gap-1 font-medium text-accent-sky hover:underline cursor-pointer"
-          >
-            <X className="h-3.5 w-3.5" /> Clear filters
-          </button>
+      {/* Result Summary, Leaderboard Link & Clear Action */}
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+        <div className="flex items-center gap-3">
+          {hasFilters ? (
+            <>
+              <span className="tabular-nums">
+                Showing <strong className="text-text-main">{projects.length}</strong> of{" "}
+                <strong className="text-text-main">{total}</strong> projects
+              </span>
+              <button
+                type="button"
+                onClick={clearAll}
+                className="inline-flex items-center gap-1 font-medium text-accent-sky hover:underline cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" /> Clear filters
+              </button>
+            </>
+          ) : (
+            <span className="tabular-nums">
+              {total > 0
+                ? `${total} published ${total === 1 ? "project" : "projects"}`
+                : "Discover top community builds"}
+            </span>
+          )}
         </div>
-      )}
+        <Link
+          href={activeCategory ? `/trending?category=${encodeURIComponent(activeCategory)}` : "/trending"}
+          className="inline-flex items-center gap-1.5 font-medium text-accent-sky hover:underline whitespace-nowrap shrink-0"
+        >
+          <TrendingUp className="h-3.5 w-3.5" />
+          <span>Trending Leaderboard</span>
+        </Link>
+      </div>
 
       {/* Symmetrical 5-Column Project Grid */}
       <section className="mt-6" aria-label="Project showcase grid">
