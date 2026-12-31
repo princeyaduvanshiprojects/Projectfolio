@@ -1,9 +1,38 @@
+export const PRODUCTION_SITE_URL = "https://projectfolio.store";
+export const AUTH_NEXT_COOKIE_NAME = "pf_auth_next";
+
 function normalizeUrl(raw: string): string {
   const trimmed = raw.trim().replace(/\/+$/, "");
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
     return trimmed;
   }
   return `https://${trimmed}`;
+}
+
+export function isVercelHostname(rawHostOrUrl: string): boolean {
+  try {
+    const hostname = rawHostOrUrl.includes("://")
+      ? new URL(rawHostOrUrl).hostname.toLowerCase()
+      : rawHostOrUrl.split(":")[0].toLowerCase();
+    return hostname.endsWith(".vercel.app");
+  } catch {
+    return rawHostOrUrl.toLowerCase().includes(".vercel.app");
+  }
+}
+
+export function isLocalOrigin(rawHostOrUrl: string): boolean {
+  try {
+    const hostname = rawHostOrUrl.includes("://")
+      ? new URL(rawHostOrUrl).hostname.toLowerCase()
+      : rawHostOrUrl.split(":")[0].toLowerCase();
+    return (
+      hostname === "localhost" ||
+      hostname === "127.0.0.1" ||
+      hostname === "[::1]"
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function getSupabasePublicKey(): string | undefined {
@@ -37,14 +66,32 @@ export function getSupabaseEnv() {
 }
 
 export function getSiteUrl(): string {
+  // Literal property access ensures Next.js inlines NEXT_PUBLIC_SITE_URL in client bundles.
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (siteUrl) return normalizeUrl(siteUrl);
+  if (siteUrl && !isVercelHostname(siteUrl)) {
+    return normalizeUrl(siteUrl);
+  }
 
-  const vercelProd = process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim();
-  if (vercelProd) return normalizeUrl(vercelProd);
-
-  const vercelPreview = process.env.VERCEL_URL?.trim();
-  if (vercelPreview) return normalizeUrl(vercelPreview);
+  if (process.env.NODE_ENV === "production") {
+    return PRODUCTION_SITE_URL;
+  }
 
   return "http://localhost:3000";
+}
+
+// Explicitly returns the exact OAuth callback URL without query strings so it
+// matches strict Supabase Redirect URL allowlist entries.
+// - Local dev (localhost / 127.0.0.1): preserves the local origin (e.g. http://localhost:3000/auth/callback)
+// - Production / Vercel hostnames: always uses NEXT_PUBLIC_SITE_URL (defaulting to https://projectfolio.store)
+export function getOAuthCallbackUrl(): string {
+  if (typeof window !== "undefined" && isLocalOrigin(window.location.origin)) {
+    return `${window.location.origin.replace(/\/+$/, "")}/auth/callback`;
+  }
+
+  const envSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (envSiteUrl && !isLocalOrigin(envSiteUrl) && !isVercelHostname(envSiteUrl)) {
+    return `${normalizeUrl(envSiteUrl)}/auth/callback`;
+  }
+
+  return `${PRODUCTION_SITE_URL}/auth/callback`;
 }

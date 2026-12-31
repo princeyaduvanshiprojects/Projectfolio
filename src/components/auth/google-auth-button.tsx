@@ -3,7 +3,12 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getCookieDomain, serializeCookieHeader } from "@/lib/supabase/cookies";
+import {
+  AUTH_NEXT_COOKIE_NAME,
+  getOAuthCallbackUrl,
+  isSupabaseConfigured,
+} from "@/lib/supabase/env";
 import { getSafeRedirectPath } from "@/lib/utils";
 
 interface GoogleAuthButtonProps {
@@ -34,8 +39,37 @@ export function GoogleAuthButton({
     setLoading(true);
     try {
       const supabase = createClient();
-      const safeNext = getSafeRedirectPath(next, mode === "signup" ? "/onboarding" : "/dashboard");
-      const redirectTo = `${window.location.origin}/auth/callback?next=${encodeURIComponent(safeNext)}`;
+      const safeNext = getSafeRedirectPath(
+        next,
+        mode === "signup" ? "/onboarding" : "/dashboard"
+      );
+      const isHttps = window.location.protocol === "https:";
+      const domain = getCookieDomain(window.location.hostname);
+
+      if (safeNext && safeNext !== "/dashboard") {
+        document.cookie = serializeCookieHeader(
+          AUTH_NEXT_COOKIE_NAME,
+          safeNext,
+          {
+            path: "/",
+            sameSite: "lax",
+            ...(domain ? { domain } : {}),
+            ...(isHttps ? { secure: true } : {}),
+            maxAge: 600,
+          }
+        );
+      } else {
+        document.cookie = serializeCookieHeader(AUTH_NEXT_COOKIE_NAME, "", {
+          path: "/",
+          sameSite: "lax",
+          ...(domain ? { domain } : {}),
+          ...(isHttps ? { secure: true } : {}),
+          maxAge: 0,
+          expires: new Date(0),
+        });
+      }
+
+      const redirectTo = getOAuthCallbackUrl();
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",

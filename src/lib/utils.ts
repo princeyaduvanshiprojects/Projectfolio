@@ -73,6 +73,14 @@ export function getInitials(name?: string | null): string {
 }
 
 export function getSafeRedirectPath(next?: string | null, fallback = "/dashboard"): string {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return fallback;
+  if (
+    !next ||
+    !next.startsWith("/") ||
+    next.startsWith("//") ||
+    next.startsWith("/\\") ||
+    /[\r\n]/.test(next)
+  ) {
+    return fallback;
+  }
   return next;
 }
