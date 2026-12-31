@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { DEFAULT_CATEGORIES, PAGE_SIZE } from "@/lib/constants";
@@ -44,7 +45,7 @@ function orderCategories(list: Category[]): Category[] {
   return ordered;
 }
 
-export async function getCategories(): Promise<Category[]> {
+export const getCategories = cache(async (): Promise<Category[]> => {
   if (!isSupabaseConfigured()) {
     return orderCategories(
       DEFAULT_CATEGORIES.map((c, idx) => ({
@@ -69,9 +70,9 @@ export async function getCategories(): Promise<Category[]> {
   } catch {
     return [];
   }
-}
+});
 
-export async function getTechnologies(): Promise<Technology[]> {
+export const getTechnologies = cache(async (): Promise<Technology[]> => {
   if (!isSupabaseConfigured()) return [];
   try {
     const supabase = await createClient();
@@ -80,7 +81,7 @@ export async function getTechnologies(): Promise<Technology[]> {
   } catch {
     return [];
   }
-}
+});
 
 export async function getFeaturedProjects(limit = 6): Promise<Project[]> {
   if (!isSupabaseConfigured()) return [];
@@ -325,7 +326,7 @@ export async function getProjectBySlug(slug: string, currentUserId?: string | nu
   }
 }
 
-export async function getUserProjects(userId: string): Promise<Project[]> {
+export const getUserProjects = cache(async (userId: string): Promise<Project[]> => {
   if (!isSupabaseConfigured()) return [];
   const supabase = await createClient();
   const { data } = await supabase
@@ -334,7 +335,7 @@ export async function getUserProjects(userId: string): Promise<Project[]> {
     .eq("owner_id", userId)
     .order("updated_at", { ascending: false });
   return (data || []).map((r) => mapProjectRow(r as Record<string, unknown>));
-}
+});
 
 export async function getUserBookmarkedProjects(userId: string): Promise<Project[]> {
   if (!isSupabaseConfigured()) return [];

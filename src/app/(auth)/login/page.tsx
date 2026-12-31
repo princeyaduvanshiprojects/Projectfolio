@@ -51,7 +51,6 @@ function LoginFormInner() {
 
     setRedirecting(true);
     router.push(res.data?.redirectTo || "/dashboard");
-    router.refresh();
   }
 
   return (

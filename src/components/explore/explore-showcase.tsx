@@ -50,6 +50,7 @@ export function ExploreShowcase({
 }: ExploreShowcaseProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [, startTransition] = React.useTransition();
   const [showFilters, setShowFilters] = React.useState(false);
   const [selectedPreview, setSelectedPreview] = React.useState<PreviewProject | null>(null);
   const activeQuery = searchParams.get("q") || "";
@@ -88,7 +89,9 @@ export function ExploreShowcase({
     }
     params.delete("page");
     const qs = params.toString();
-    router.push(qs ? `${basePath}?${qs}` : basePath);
+    startTransition(() => {
+      router.push(qs ? `${basePath}?${qs}` : basePath);
+    });
   }
 
   function handleSearch(e: React.FormEvent<HTMLFormElement>) {
@@ -99,7 +102,9 @@ export function ExploreShowcase({
   }
 
   function clearAll() {
-    router.push(basePath);
+    startTransition(() => {
+      router.push(basePath);
+    });
   }
 
   function buildPageHref(nextPage: number) {

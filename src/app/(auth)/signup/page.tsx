@@ -48,7 +48,6 @@ export default function SignupPage() {
     } else {
       setSuccessMsg("Account created! Continuing to onboarding...");
       router.push("/onboarding");
-      router.refresh();
     }
   }
 

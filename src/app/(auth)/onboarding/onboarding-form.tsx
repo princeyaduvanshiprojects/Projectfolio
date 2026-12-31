@@ -64,7 +64,6 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
 
     setRedirecting(true);
     router.push("/dashboard");
-    router.refresh();
   }
 
   return (

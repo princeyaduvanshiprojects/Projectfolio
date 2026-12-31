@@ -16,6 +16,7 @@ interface ExploreControlsProps {
 export function ExploreControls({ categories, technologies }: ExploreControlsProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const [, startTransition] = React.useTransition();
   const [query, setQuery] = React.useState(searchParams.get("q") || "");
   const [showFilters, setShowFilters] = React.useState(false);
 
@@ -27,7 +28,9 @@ export function ExploreControls({ categories, technologies }: ExploreControlsPro
       params.delete(key);
     }
     params.delete("page");
-    router.push(`/explore?${params.toString()}`);
+    startTransition(() => {
+      router.push(`/explore?${params.toString()}`);
+    });
   }
 
   function handleSearch(e: React.FormEvent) {
@@ -37,7 +40,9 @@ export function ExploreControls({ categories, technologies }: ExploreControlsPro
 
   function clearAll() {
     setQuery("");
-    router.push("/explore");
+    startTransition(() => {
+      router.push("/explore");
+    });
   }
 
   const hasFilters = Boolean(
