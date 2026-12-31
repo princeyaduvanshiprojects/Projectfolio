@@ -132,16 +132,18 @@ export function ExploreShowcase({
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-12 sm:px-6 lg:px-8">
       {/* Centered Hero Header + Unified Search Bar */}
-      <section className="mx-auto max-w-3xl text-center">
-        <h1 className="text-balance text-4xl font-bold tracking-[-0.03em] text-text-main sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
-          Your Projects
-          <br />
+      <section className="mx-auto max-w-4xl text-center">
+        <h1 className="text-balance text-4xl font-bold tracking-[-0.035em] text-text-main sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
+          Your Projects{" "}
+          <br className="sm:hidden" />
           <span className="bg-gradient-to-r from-[#0284c7] to-[#0d9488] bg-clip-text text-transparent dark:from-[#2db9fa] dark:to-[#14d8c0]">
             Deserve the Spotlight.
           </span>
         </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-balance text-[15px] leading-relaxed text-text-muted sm:text-base">
-          Discover innovative projects across technology, AI, software, hardware, and research. Showcase your work, connect with fellow enthusiasts, collaborate on ideas, discuss innovations, and give every contributor the recognition they deserve.
+        <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-muted sm:text-[16px]">
+          Discover innovative projects across technology, AI, software, hardware, and research.
+          <br className="hidden md:inline" />{" "}
+          Showcase your work, connect with fellow enthusiasts, collaborate on ideas, discuss innovations, and give every contributor the recognition they deserve.
         </p>
 
         {/* Centered Unified Search + Filters Control */}
