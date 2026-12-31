@@ -146,7 +146,7 @@ export function ExploreShowcase({
           onSubmit={handleSearch}
           className="mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
         >
-          <div className="relative flex flex-1 items-center">
+          <div className="relative flex min-w-0 flex-1 items-center">
             <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-subtle" />
             <input
               key={activeQuery}
@@ -155,7 +155,7 @@ export function ExploreShowcase({
               aria-label="Search projects"
               defaultValue={activeQuery}
               placeholder="Search projects by title, stack, or engineering domain..."
-              className="h-10 w-full bg-transparent pl-9 pr-3 text-sm text-text-main placeholder:text-text-subtle focus:outline-none"
+              className="h-10 w-full min-w-0 bg-transparent pl-9 pr-2 text-sm text-text-main placeholder:text-text-subtle focus:outline-none sm:pr-3"
             />
           </div>
           <button
