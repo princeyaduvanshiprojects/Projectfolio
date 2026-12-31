@@ -135,7 +135,7 @@ export function ExploreShowcase({
       {/* Centered Hero Header + Unified Search Bar */}
       <section className="mx-auto max-w-4xl text-center">
         <TypedHeroHeadline />
-        <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-muted sm:text-[16px]">
+        <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-main/80 dark:text-[#eef3fa] dark:[text-shadow:0_1px_14px_rgba(4,10,24,0.9)] sm:text-[16px]">
           Discover inspiring projects across technology, AI, software, hardware, and research.
           <br className="hidden md:inline" />{" "}
           Connect with enthusiasts, showcase your work, collaborate on ideas, and give every contributor the recognition they deserve.
@@ -147,7 +147,7 @@ export function ExploreShowcase({
           className="mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
         >
           <div className="relative flex min-w-0 flex-1 items-center">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-subtle" />
+            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-subtle dark:text-[#cbd5e1]" />
             <input
               key={activeQuery}
               name="q"
@@ -155,7 +155,7 @@ export function ExploreShowcase({
               aria-label="Search projects"
               defaultValue={activeQuery}
               placeholder="Search projects by title, stack, or engineering domain..."
-              className="h-10 w-full min-w-0 bg-transparent pl-9 pr-2 text-sm text-text-main placeholder:text-text-subtle focus:outline-none sm:pr-3"
+              className="h-10 w-full min-w-0 bg-transparent pl-9 pr-2 text-sm text-text-main placeholder:text-text-subtle dark:placeholder:text-[#cbd5e1]/80 focus:outline-none sm:pr-3"
             />
           </div>
           <button
@@ -166,7 +166,7 @@ export function ExploreShowcase({
               "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-xs font-medium transition-colors cursor-pointer",
               showFilters || activeType || activeTech || activeStatus || activeTeam !== "all"
                 ? "border-accent/50 bg-accent/15 text-accent"
-                : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-main"
+                : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-main dark:text-[#eef3fa]"
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -257,7 +257,7 @@ export function ExploreShowcase({
             "shrink-0 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
             !activeCategory
               ? "border-accent/55 bg-accent/15 text-accent"
-              : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
+              : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main dark:text-[#e2e8f0]"
           )}
         >
           All Projects
@@ -273,7 +273,7 @@ export function ExploreShowcase({
                 "shrink-0 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors cursor-pointer",
                 active
                   ? "border-accent/55 bg-accent/15 text-accent"
-                  : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main"
+                  : "border-border-subtle bg-bg-card text-text-muted hover:border-border-main hover:text-text-main dark:text-[#e2e8f0]"
               )}
             >
               {cat.name}
@@ -283,7 +283,7 @@ export function ExploreShowcase({
       </nav>
 
       {/* Result Summary, Leaderboard Link & Clear Action */}
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-text-muted dark:text-[#dbe4f0]">
         <div className="flex items-center gap-3">
           {hasFilters ? (
             <>

@@ -774,6 +774,15 @@ export function HeroAmbientBackdrop() {
           <Terminal className="h-4 w-4 text-[#0284c7] dark:text-[#60a5fa]" />
         </div>
       </div>
+
+      {/* Subtle center readability scrim (dark mode only) so glowing blue particles never reduce text contrast */}
+      <div
+        className="hidden dark:block absolute inset-0"
+        style={{
+          background:
+            "radial-gradient(ellipse 56% 42% at 50% 24%, rgba(6, 11, 22, 0.56) 0%, rgba(6, 11, 22, 0.24) 52%, rgba(6, 11, 22, 0) 100%)",
+        }}
+      />
     </div>
   );
 }
