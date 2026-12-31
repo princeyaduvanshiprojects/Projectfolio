@@ -563,6 +563,109 @@ export function HeroAmbientBackdrop() {
         }}
       />
 
+      {/* Layer 2.5: Sweeping Tilted Orbital Universe Rings (Pure Sapphire & Sky Blue) */}
+      <svg
+        viewBox="0 0 1440 760"
+        fill="none"
+        preserveAspectRatio="xMidYMid slice"
+        className="pf-parallax-far absolute inset-0 h-full w-full opacity-75 dark:opacity-100"
+      >
+        <defs>
+          <linearGradient id="pf-u-orbit-1" x1="0%" y1="100%" x2="100%" y2="0%">
+            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.06" />
+            <stop offset="48%" stopColor="#38bdf8" stopOpacity="0.48" />
+            <stop offset="100%" stopColor="#0ea5e9" stopOpacity="0.06" />
+          </linearGradient>
+          <linearGradient id="pf-u-orbit-2" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.05" />
+            <stop offset="50%" stopColor="#60a5fa" stopOpacity="0.34" />
+            <stop offset="100%" stopColor="#2563eb" stopOpacity="0.05" />
+          </linearGradient>
+          <linearGradient id="pf-u-orbit-3" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#2563eb" stopOpacity="0.03" />
+            <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="#2563eb" stopOpacity="0.03" />
+          </linearGradient>
+          <linearGradient id="pf-u-beam-1" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#2563eb" stopOpacity="0" />
+            <stop offset="55%" stopColor="#38bdf8" stopOpacity="0.95" />
+            <stop offset="100%" stopColor="#e0f2fe" stopOpacity="0.95" />
+          </linearGradient>
+          <linearGradient id="pf-u-beam-2" x1="0%" y1="50%" x2="100%" y2="50%">
+            <stop offset="0%" stopColor="#0ea5e9" stopOpacity="0" />
+            <stop offset="50%" stopColor="#60a5fa" stopOpacity="0.88" />
+            <stop offset="100%" stopColor="#38bdf8" stopOpacity="0.9" />
+          </linearGradient>
+          <filter id="pf-u-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="3.5" result="blur" />
+            <feMerge>
+              <feMergeNode in="blur" />
+              <feMergeNode in="SourceGraphic" />
+            </feMerge>
+          </filter>
+        </defs>
+
+        {/* Primary tilted orbital ring sweeping left-bottom to right-top */}
+        <g transform="rotate(-17 720 315)">
+          <ellipse
+            cx="720"
+            cy="315"
+            rx="620"
+            ry="188"
+            stroke="url(#pf-u-orbit-1)"
+            strokeWidth="1.25"
+          />
+          <ellipse
+            cx="720"
+            cy="315"
+            rx="620"
+            ry="188"
+            stroke="url(#pf-u-beam-1)"
+            strokeWidth="2.3"
+            strokeLinecap="round"
+            filter="url(#pf-u-glow)"
+            className="pf-orbit-beam"
+          />
+        </g>
+
+        {/* Secondary counter-tilted dashed telemetry orbit */}
+        <g transform="rotate(14 720 345)">
+          <ellipse
+            cx="720"
+            cy="345"
+            rx="535"
+            ry="232"
+            stroke="url(#pf-u-orbit-2)"
+            strokeWidth="1"
+            strokeDasharray="6 10"
+            opacity="0.72"
+          />
+          <ellipse
+            cx="720"
+            cy="345"
+            rx="535"
+            ry="232"
+            stroke="url(#pf-u-beam-2)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            filter="url(#pf-u-glow)"
+            className="pf-orbit-beam-slow"
+          />
+        </g>
+
+        {/* Wide subtle outer horizon universe ring */}
+        <g transform="rotate(-4 720 390)">
+          <ellipse
+            cx="720"
+            cy="390"
+            rx="735"
+            ry="282"
+            stroke="url(#pf-u-orbit-3)"
+            strokeWidth="1"
+          />
+        </g>
+      </svg>
+
       {/* Layer 3: Live Interactive Neural Network & Flowing Bezier Energy Trails Canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 

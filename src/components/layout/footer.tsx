@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Logo } from "./logo";
+import { SITE_CONTACT } from "@/lib/site-contact";
 
 function LinkedInIcon({ className }: { className?: string }) {
   return (
@@ -102,43 +103,43 @@ export function Footer() {
             </p>
             <div className="flex items-center gap-3">
               <a
-                href="https://www.linkedin.com"
+                href={SITE_CONTACT.linkedinUrl}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="LinkedIn"
-                title="LinkedIn"
+                title="ProjectFolio on LinkedIn"
                 className="inline-flex h-8 w-8 overflow-hidden rounded-lg transition-transform duration-150 hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary"
               >
                 <LinkedInIcon className="h-full w-full" />
               </a>
               <a
-                href="https://www.instagram.com"
+                href={SITE_CONTACT.instagramUrl}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="Instagram"
-                title="Instagram"
+                title="ProjectFolio on Instagram"
                 className="inline-flex h-8 w-8 overflow-hidden rounded-lg transition-transform duration-150 hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary"
               >
                 <InstagramIcon className="h-full w-full" />
               </a>
               <a
-                href="https://whatsapp.com"
+                href={SITE_CONTACT.whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
                 aria-label="WhatsApp"
-                title="WhatsApp"
+                title={`WhatsApp: ${SITE_CONTACT.phoneDisplay}`}
                 className="inline-flex h-8 w-8 overflow-hidden rounded-lg transition-transform duration-150 hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary"
               >
                 <WhatsAppIcon className="h-full w-full" />
               </a>
-              <Link
-                href="/contact"
+              <a
+                href={`mailto:${SITE_CONTACT.email}`}
                 aria-label="Email"
-                title="Email"
+                title={SITE_CONTACT.email}
                 className="inline-flex h-8 w-8 overflow-hidden rounded-lg ring-1 ring-border-main/60 transition-transform duration-150 hover:-translate-y-0.5 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-secondary"
               >
                 <EmailAppIcon className="h-full w-full" />
-              </Link>
+              </a>
             </div>
           </div>
 
