@@ -3,6 +3,7 @@ import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ExploreShowcase } from "@/components/explore/explore-showcase";
 import { HeroAmbientBackdrop } from "@/components/explore/hero-ambient-backdrop";
+import { FaqSection } from "@/components/home/faq-section";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getCategories, getTechnologies, searchProjects } from "@/lib/queries/projects";
 import { filterPreviewProjects } from "@/lib/showcase-previews";
@@ -89,6 +90,7 @@ export default async function HomePage({
             />
           </React.Suspense>
         </div>
+        <FaqSection />
       </main>
       <Footer />
     </div>
