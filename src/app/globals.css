@@ -132,3 +132,17 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Blinking typing caret for the hero headline */
+@keyframes pf-caret-blink {
+  0%, 49% {
+    opacity: 1;
+  }
+  50%, 100% {
+    opacity: 0;
+  }
+}
+
+.animate-pf-caret {
+  animation: pf-caret-blink 0.9s step-end infinite;
+}

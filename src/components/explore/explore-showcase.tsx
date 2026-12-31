@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { ProjectCard } from "@/components/projects/project-card";
+import { TypedHeroHeadline } from "@/components/explore/typed-hero-headline";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/feedback";
@@ -133,13 +134,7 @@ export function ExploreShowcase({
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-12 sm:px-6 lg:px-8">
       {/* Centered Hero Header + Unified Search Bar */}
       <section className="mx-auto max-w-4xl text-center">
-        <h1 className="text-balance text-4xl font-bold tracking-[-0.035em] text-text-main sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-          Your Projects Deserve
-          <br />
-          <span className="bg-gradient-to-r from-[#0284c7] to-[#0d9488] bg-clip-text text-transparent dark:from-[#2db9fa] dark:to-[#14d8c0]">
-            the Spotlight.
-          </span>
-        </h1>
+        <TypedHeroHeadline />
         <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-muted sm:text-[16px]">
           Discover inspiring projects across technology, AI, software, hardware, and research.
           <br className="hidden md:inline" />{" "}
