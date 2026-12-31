@@ -101,6 +101,39 @@ export const profileUpdateSchema = z.object({
   github_url: optionalUrlSchema,
   linkedin_url: optionalUrlSchema,
   website_url: optionalUrlSchema,
+  contact_email: z
+    .string()
+    .trim()
+    .email("Enter a valid public email address")
+    .max(160, "Email must be 160 characters or fewer")
+    .optional()
+    .or(z.literal("")),
+  whatsapp_number: z
+    .string()
+    .trim()
+    .max(120, "Enter a valid WhatsApp number or wa.me link")
+    .refine(
+      (val) => {
+        if (!val) return true;
+        if (val.startsWith("http://") || val.startsWith("https://")) {
+          try {
+            const parsed = new URL(val);
+            return (
+              parsed.hostname === "wa.me" ||
+              parsed.hostname.endsWith(".wa.me") ||
+              parsed.hostname === "api.whatsapp.com"
+            );
+          } catch {
+            return false;
+          }
+        }
+        const digits = val.replace(/\D/g, "");
+        return digits.length >= 8 && digits.length <= 15;
+      },
+      { message: "Enter a valid WhatsApp number (with country code) or wa.me link" }
+    )
+    .optional()
+    .or(z.literal("")),
   visibility: z.enum(["public", "private"]).default("public"),
 });
 

@@ -34,6 +34,8 @@ export function ProfileForm({ profile }: ProfileFormProps) {
   const [githubUrl, setGithubUrl] = React.useState(profile.github_url || "");
   const [linkedinUrl, setLinkedinUrl] = React.useState(profile.linkedin_url || "");
   const [websiteUrl, setWebsiteUrl] = React.useState(profile.website_url || "");
+  const [contactEmail, setContactEmail] = React.useState(profile.contact_email || "");
+  const [whatsappNumber, setWhatsappNumber] = React.useState(profile.whatsapp_number || "");
   const [visibility, setVisibility] = React.useState<"public" | "private">(profile.visibility || "public");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -59,6 +61,8 @@ export function ProfileForm({ profile }: ProfileFormProps) {
     github_url: "GitHub URL",
     linkedin_url: "LinkedIn URL",
     website_url: "Personal website URL",
+    contact_email: "Public collaboration email",
+    whatsapp_number: "WhatsApp number or link",
   };
 
   function clearFieldError(field: string) {
@@ -101,6 +105,8 @@ export function ProfileForm({ profile }: ProfileFormProps) {
       github_url: githubUrl,
       linkedin_url: linkedinUrl,
       website_url: websiteUrl,
+      contact_email: contactEmail,
+      whatsapp_number: whatsappNumber,
       visibility,
     });
     setLoading(false);
@@ -475,6 +481,42 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             {getFieldError("website_url") && (
               <p className="mt-1 text-xs text-error">{getFieldError("website_url")}</p>
             )}
+          </div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="prof-collab-email">Public email (optional)</Label>
+              <Input
+                id="prof-collab-email"
+                type="email"
+                value={contactEmail}
+                className={fieldErrClass("contact_email")}
+                onChange={(e) => {
+                  setContactEmail(e.target.value);
+                  clearFieldError("contact_email");
+                }}
+                placeholder="you@example.com"
+              />
+              {getFieldError("contact_email") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("contact_email")}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="prof-whatsapp">WhatsApp number or link (optional)</Label>
+              <Input
+                id="prof-whatsapp"
+                type="text"
+                value={whatsappNumber}
+                className={fieldErrClass("whatsapp_number")}
+                onChange={(e) => {
+                  setWhatsappNumber(e.target.value);
+                  clearFieldError("whatsapp_number");
+                }}
+                placeholder="+91 98765 43210 or https://wa.me/..."
+              />
+              {getFieldError("whatsapp_number") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("whatsapp_number")}</p>
+              )}
+            </div>
           </div>
         </div>
 

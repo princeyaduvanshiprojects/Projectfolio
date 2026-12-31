@@ -367,28 +367,52 @@ export async function updateProfileAction(rawInput: unknown): Promise<ActionResu
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Unauthorized." };
 
-  const { error } = await supabase
+  const basePayload = {
+    full_name: parsed.data.full_name,
+    username: parsed.data.username.toLowerCase(),
+    headline: parsed.data.headline || null,
+    bio: parsed.data.bio || null,
+    avatar_url: sanitizeUrl(parsed.data.avatar_url),
+    education: parsed.data.education,
+    institution: parsed.data.institution,
+    specialization: parsed.data.specialization || null,
+    academic_year: parsed.data.academic_year || null,
+    graduation_year: parsed.data.graduation_year ?? null,
+    location: parsed.data.location || null,
+    skills: parsed.data.skills,
+    interests: parsed.data.interests,
+    github_url: sanitizeUrl(parsed.data.github_url),
+    linkedin_url: sanitizeUrl(parsed.data.linkedin_url),
+    website_url: sanitizeUrl(parsed.data.website_url),
+    visibility: parsed.data.visibility,
+  };
+
+  let { error } = await supabase
     .from("profiles")
     .update({
-      full_name: parsed.data.full_name,
-      username: parsed.data.username.toLowerCase(),
-      headline: parsed.data.headline || null,
-      bio: parsed.data.bio || null,
-      avatar_url: sanitizeUrl(parsed.data.avatar_url),
-      education: parsed.data.education,
-      institution: parsed.data.institution,
-      specialization: parsed.data.specialization || null,
-      academic_year: parsed.data.academic_year || null,
-      graduation_year: parsed.data.graduation_year ?? null,
-      location: parsed.data.location || null,
-      skills: parsed.data.skills,
-      interests: parsed.data.interests,
-      github_url: sanitizeUrl(parsed.data.github_url),
-      linkedin_url: sanitizeUrl(parsed.data.linkedin_url),
-      website_url: sanitizeUrl(parsed.data.website_url),
-      visibility: parsed.data.visibility,
+      ...basePayload,
+      contact_email: parsed.data.contact_email || null,
+      whatsapp_number: parsed.data.whatsapp_number || null,
     })
     .eq("id", user.id);
+
+  // Gracefully support live databases where migration 0006 has not run yet
+  if (error && (error.code === "PGRST204" || error.code === "42703")) {
+    const fallback = await supabase
+      .from("profiles")
+      .update(basePayload)
+      .eq("id", user.id);
+    error = fallback.error;
+    if (!error && (parsed.data.contact_email || parsed.data.whatsapp_number)) {
+      revalidatePath("/dashboard", "layout");
+      revalidatePath(`/u/${parsed.data.username}`);
+      return {
+        ok: false,
+        error:
+          "Profile saved, but run supabase/migrations/0006_profile_contact_links.sql in Supabase to enable saving public Email and WhatsApp fields.",
+      };
+    }
+  }
 
   if (error) {
     if (error.code === "23505") {
@@ -399,6 +423,7 @@ export async function updateProfileAction(rawInput: unknown): Promise<ActionResu
 
   revalidatePath("/dashboard", "layout");
   revalidatePath(`/u/${parsed.data.username}`);
+  revalidatePath("/projects/[slug]", "page");
   return { ok: true };
 }
 

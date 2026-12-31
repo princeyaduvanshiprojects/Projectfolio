@@ -17,7 +17,7 @@ export interface ExploreFilters {
 
 const PROJECT_SELECT = `
   *,
-  owner:profiles!projects_owner_id_fkey(id, username, full_name, avatar_url, headline, institution, education),
+  owner:profiles!projects_owner_id_fkey(id, username, full_name, avatar_url, headline, bio, institution, education, github_url, linkedin_url, website_url),
   category:categories(id, name, slug),
   project_technologies(technology:technologies(id, name, slug, category))
 `;
@@ -314,6 +314,21 @@ export async function getProjectBySlug(slug: string, currentUserId?: string | nu
     project.contributors = (contributors || []) as Project["contributors"];
     project.user_has_liked = Boolean(likedRes.data);
     project.user_has_bookmarked = Boolean(bookmarkedRes.data);
+
+    // Safely load optional collaboration contact columns if migration 0006 is applied
+    if (project.owner) {
+      const contactRes = await supabase
+        .from("profiles")
+        .select("contact_email, whatsapp_number")
+        .eq("id", project.owner_id)
+        .maybeSingle();
+      if (!contactRes.error && contactRes.data) {
+        project.owner.contact_email =
+          (contactRes.data as { contact_email?: string | null }).contact_email ?? null;
+        project.owner.whatsapp_number =
+          (contactRes.data as { whatsapp_number?: string | null }).whatsapp_number ?? null;
+      }
+    }
 
     return {
       project,

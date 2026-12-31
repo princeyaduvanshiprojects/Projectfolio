@@ -23,6 +23,8 @@ export interface Profile {
   github_url: string | null;
   linkedin_url: string | null;
   website_url: string | null;
+  contact_email?: string | null;
+  whatsapp_number?: string | null;
   visibility: ProfileVisibility;
   role: UserRole;
   is_suspended: boolean;
@@ -116,7 +118,29 @@ export interface Project {
   created_at: string;
   updated_at: string;
   // Joined relations
-  owner?: Pick<Profile, "id" | "username" | "full_name" | "avatar_url" | "headline" | "institution" | "education"> | null;
+  owner?:
+    | (Pick<
+        Profile,
+        | "id"
+        | "username"
+        | "full_name"
+        | "avatar_url"
+        | "headline"
+        | "institution"
+        | "education"
+      > &
+        Partial<
+          Pick<
+            Profile,
+            | "bio"
+            | "github_url"
+            | "linkedin_url"
+            | "website_url"
+            | "contact_email"
+            | "whatsapp_number"
+          >
+        >)
+    | null;
   category?: Pick<Category, "id" | "name" | "slug"> | null;
   technologies?: Technology[];
   media?: ProjectMedia[];

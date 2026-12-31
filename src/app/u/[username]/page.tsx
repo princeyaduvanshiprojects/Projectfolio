@@ -2,10 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import {
   Award,
-  Code2,
-  ExternalLink,
   FolderGit2,
-  Globe,
   GraduationCap,
   Lock,
   MapPin,
@@ -19,10 +16,11 @@ import { Badge, statusBadgeVariant } from "@/components/ui/badge";
 import { buttonClasses } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/feedback";
 import { ProjectCard } from "@/components/projects/project-card";
+import { AuthorCollabLinks } from "@/components/projects/author-collab-links";
 import { FollowButton } from "@/components/profile/follow-button";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getPublicProfileByUsername } from "@/lib/queries/profiles";
-import { formatCompactNumber, formatDate, sanitizeUrl } from "@/lib/utils";
+import { formatCompactNumber, formatDate } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
@@ -69,10 +67,6 @@ export default async function StudentProfilePage({
   const achievements = projects
     .filter((p) => p.achievements && p.achievements.trim())
     .map((p) => ({ title: p.title, slug: p.slug, text: p.achievements! }));
-
-  const githubUrl = sanitizeUrl(profile.github_url);
-  const linkedinUrl = sanitizeUrl(profile.linkedin_url);
-  const websiteUrl = sanitizeUrl(profile.website_url);
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -130,41 +124,7 @@ export default async function StudentProfilePage({
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 pt-2">
-                  {githubUrl && (
-                    <a
-                      href={githubUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border-main bg-bg-secondary px-2.5 py-1 text-xs font-medium text-text-muted hover:text-text-main"
-                    >
-                      <Code2 className="h-3.5 w-3.5" /> GitHub
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                  {linkedinUrl && (
-                    <a
-                      href={linkedinUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border-main bg-bg-secondary px-2.5 py-1 text-xs font-medium text-text-muted hover:text-text-main"
-                    >
-                      LinkedIn
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                  {websiteUrl && (
-                    <a
-                      href={websiteUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-border-main bg-bg-secondary px-2.5 py-1 text-xs font-medium text-text-muted hover:text-text-main"
-                    >
-                      <Globe className="h-3.5 w-3.5" /> Website
-                      <ExternalLink className="h-3 w-3" />
-                    </a>
-                  )}
-                </div>
+                <AuthorCollabLinks profile={profile} className="pt-2" />
               </div>
             </div>
 

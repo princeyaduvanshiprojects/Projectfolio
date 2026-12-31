@@ -18,6 +18,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, statusBadgeVariant } from "@/components/ui/badge";
 import { ProjectCard } from "@/components/projects/project-card";
 import { ProjectActions } from "@/components/projects/project-actions";
+import { AuthorCollabLinks } from "@/components/projects/author-collab-links";
 import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ReviewSection } from "@/components/projects/review-section";
 import { CommentSection } from "@/components/projects/comment-section";
@@ -96,37 +97,43 @@ export default async function ProjectDetailPage({
               </p>
             </div>
 
-            <div className="flex flex-col gap-4 border-y border-border-subtle py-4 sm:flex-row sm:items-center sm:justify-between">
-              {project.owner && (
-                <Link
-                  href={`/u/${project.owner.username}`}
-                  className="flex items-center gap-3 hover:opacity-85 transition-opacity"
-                >
-                  <Avatar
-                    src={project.owner.avatar_url}
-                    name={project.owner.full_name}
-                    size="md"
-                  />
-                  <div>
-                    <p className="text-sm font-semibold text-text-main">
-                      {project.owner.full_name}
-                    </p>
-                    <p className="text-xs text-text-muted">
-                      {[project.owner.education, project.owner.institution]
-                        .filter(Boolean)
-                        .join(" · ") || `@${project.owner.username}`}
-                    </p>
-                  </div>
-                </Link>
-              )}
+            <div className="space-y-3 border-y border-border-subtle py-4">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                {project.owner && (
+                  <Link
+                    href={`/u/${project.owner.username}`}
+                    className="flex items-center gap-3 hover:opacity-85 transition-opacity"
+                  >
+                    <Avatar
+                      src={project.owner.avatar_url}
+                      name={project.owner.full_name}
+                      size="md"
+                    />
+                    <div>
+                      <p className="text-sm font-semibold text-text-main">
+                        {project.owner.full_name}
+                      </p>
+                      <p className="text-xs text-text-muted">
+                        {[project.owner.education, project.owner.institution]
+                          .filter(Boolean)
+                          .join(" · ") || `@${project.owner.username}`}
+                      </p>
+                    </div>
+                  </Link>
+                )}
 
-              <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted">
-                <span className="inline-flex items-center gap-1">
-                  <Eye className="h-4 w-4" />
-                  {formatCompactNumber(project.views_count || 0)} views
-                </span>
-                <span>Published {formatDate(project.published_at || project.created_at)}</span>
+                <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted">
+                  <span className="inline-flex items-center gap-1">
+                    <Eye className="h-4 w-4" />
+                    {formatCompactNumber(project.views_count || 0)} views
+                  </span>
+                  <span>Published {formatDate(project.published_at || project.created_at)}</span>
+                </div>
               </div>
+
+              {project.owner && (
+                <AuthorCollabLinks profile={project.owner} className="sm:pl-[52px]" />
+              )}
             </div>
 
             <ProjectActions

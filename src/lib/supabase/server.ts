@@ -10,6 +10,8 @@ export async function createClient() {
   const isHttps = forwardedProto
     ? forwardedProto === "https"
     : process.env.NODE_ENV === "production";
+  const forwardedHost = headerStore.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const hostname = (forwardedHost || headerStore.get("host") || "").split(":")[0]?.toLowerCase() || undefined;
 
   return createServerClient(url, anonKey, {
     cookies: {
@@ -19,7 +21,11 @@ export async function createClient() {
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) => {
-            cookieStore.set(name, value, getAuthCookieOptions(options, isHttps));
+            cookieStore.set(
+              name,
+              value,
+              getAuthCookieOptions(options, isHttps, hostname)
+            );
           });
         } catch {
           // Called from a Server Component where mutating cookies is not allowed.

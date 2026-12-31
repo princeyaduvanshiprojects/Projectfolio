@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, isSupabaseConfigured } from "./env";
 import {
   getAuthCookieOptions,
+  getRequestHostname,
   hasSupabaseAuthCookie,
   isHttpsRequest,
 } from "./cookies";
@@ -71,6 +72,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   const isHttps = isHttpsRequest(request);
+  const hostname = getRequestHostname(request);
   const { url, anonKey } = getSupabaseEnv();
   const supabase = createServerClient(url, anonKey, {
     cookies: {
@@ -86,14 +88,15 @@ export async function updateSession(request: NextRequest) {
           supabaseResponse.cookies.set(
             name,
             value,
-            getAuthCookieOptions(options, isHttps)
+            getAuthCookieOptions(options, isHttps, hostname)
           )
         );
       },
     },
   });
 
-  // Verify JWT locally via JWKS when possible (refreshes automatically when expiring)
+  // Verify JWT locally via JWKS when possible (refreshes automatically when expiring).
+  // Fall back to getUser() if a stale/expired token edge case occurs while cookies exist.
   let isAuthenticated = false;
   let transientError = false;
 
@@ -102,6 +105,13 @@ export async function updateSession(request: NextRequest) {
     isAuthenticated = true;
   } else if (claimsResult.error && isTransientAuthError(claimsResult.error)) {
     transientError = true;
+  } else {
+    const userResult = await supabase.auth.getUser();
+    if (userResult.data?.user?.id) {
+      isAuthenticated = true;
+    } else if (userResult.error && isTransientAuthError(userResult.error)) {
+      transientError = true;
+    }
   }
 
   if (!isAuthenticated && isProtected && !transientError) {

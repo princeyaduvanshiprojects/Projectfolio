@@ -104,8 +104,16 @@ export function AuthSessionListener({
       }
     });
 
+    // Quietly refresh persisted session when user returns to this tab after being away
+    function handleVisibilityChange() {
+      if (document.visibilityState !== "visible") return;
+      supabase.auth.getSession().catch(() => {});
+    }
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
     return () => {
       active = false;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
       subscription.unsubscribe();
     };
   }, [router]);
