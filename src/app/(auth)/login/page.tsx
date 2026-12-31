@@ -11,8 +11,14 @@ import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { loginAction } from "@/lib/actions/auth";
 
 function getInitialError(urlError: string | null): string | null {
+  if (urlError === "oauth_cancelled") {
+    return "Google sign-in was cancelled. Click Continue with Google to try again.";
+  }
+  if (urlError === "pkce_missing") {
+    return "Sign-in could not verify your browser session cookie. Please allow cookies for this site, open it in a regular browser tab, and try Continue with Google again.";
+  }
   if (urlError === "auth_callback_failed") {
-    return "Email confirmation link is invalid or has expired. Request a new link or try logging in again.";
+    return "Authentication could not be completed or the link has expired. Please try signing in again.";
   }
   if (urlError === "supabase_not_configured") {
     return "Supabase environment variables (NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY) are not configured yet.";

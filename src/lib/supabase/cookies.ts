@@ -103,10 +103,13 @@ export function getCookieDomain(hostname?: string): string | undefined {
   return undefined;
 }
 
+export function isSupabaseCookieName(name: string): boolean {
+  return name.startsWith("sb-") && name.includes("-auth-token");
+}
+
 export function isSupabaseAuthSessionCookieName(name: string): boolean {
   return (
-    name.startsWith("sb-") &&
-    name.includes("-auth-token") &&
+    isSupabaseCookieName(name) &&
     !name.endsWith("-code-verifier")
   );
 }
@@ -239,7 +242,7 @@ export function applyAuthCookiesToResponse(
       !isClearing &&
       targetDomain &&
       resolvedOptions.domain === targetDomain &&
-      isSupabaseAuthSessionCookieName(name) &&
+      isSupabaseCookieName(name) &&
       !clearedHostOnly.has(name)
     ) {
       clearedHostOnly.add(name);

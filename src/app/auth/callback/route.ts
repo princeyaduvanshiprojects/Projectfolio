@@ -7,6 +7,7 @@ import {
   getSiteUrl,
   getSupabaseEnv,
   isLocalOrigin,
+  isPreviewAppOrigin,
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
 import {
@@ -34,13 +35,18 @@ function resolveOrigin(request: Request): string {
   const hostHeader = forwardedHost || request.headers.get("host")?.trim();
   const protoHeader = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim();
 
-  // Preserve localhost only for local development.
-  if (hostHeader && SAFE_HOST_PATTERN.test(hostHeader) && isLocalOrigin(hostHeader)) {
-    const protocol = protoHeader === "https" ? "https" : "http";
-    return `${protocol}://${hostHeader}`;
+  if (hostHeader && SAFE_HOST_PATTERN.test(hostHeader)) {
+    // Preserve localhost for local dev and *.run.app for preview environments so PKCE cookies stay on the same host.
+    if (isLocalOrigin(hostHeader)) {
+      const protocol = protoHeader === "https" ? "https" : "http";
+      return `${protocol}://${hostHeader}`;
+    }
+    if (isPreviewAppOrigin(hostHeader)) {
+      return `https://${hostHeader}`;
+    }
   }
 
-  // Always redirect non-local traffic to the canonical production domain (never the incoming host or *.vercel.app).
+  // Always redirect production and *.vercel.app traffic to the canonical domain from NEXT_PUBLIC_SITE_URL.
   return getSiteUrl();
 }
 
@@ -61,9 +67,18 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const tokenHash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
+  const oauthError = searchParams.get("error");
+  const oauthErrorDescription = searchParams.get("error_description");
 
   if (!isSupabaseConfigured()) {
     return NextResponse.redirect(`${redirectOrigin}/login?error=supabase_not_configured`);
+  }
+
+  if (oauthError) {
+    console.error("[auth/callback] OAuth provider error:", oauthError, oauthErrorDescription);
+    const errorCode =
+      oauthError === "access_denied" ? "oauth_cancelled" : "auth_callback_failed";
+    return NextResponse.redirect(`${redirectOrigin}/login?error=${errorCode}`);
   }
 
   const cookieStore = await cookies();
@@ -121,6 +136,8 @@ export async function GET(request: Request) {
     return response;
   }
 
+  let callbackErrorCode = "auth_callback_failed";
+
   if (code) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
@@ -142,6 +159,12 @@ export async function GET(request: Request) {
       }
       return redirectWithSession(`${redirectOrigin}${next}`);
     }
+
+    const msg = (error.message || "").toLowerCase();
+    console.error("[auth/callback] exchangeCodeForSession failed:", error.message);
+    if (msg.includes("code verifier") || msg.includes("pkce")) {
+      callbackErrorCode = "pkce_missing";
+    }
   } else if (tokenHash && type && ALLOWED_OTP_TYPES.has(type)) {
     const { error } = await supabase.auth.verifyOtp({
       type,
@@ -151,6 +174,7 @@ export async function GET(request: Request) {
       const target = type === "recovery" ? "/reset-password" : next;
       return redirectWithSession(`${redirectOrigin}${target}`);
     }
+    console.error("[auth/callback] verifyOtp failed:", error.message);
   }
 
   // If the user already holds a valid session (e.g. hit back/refresh on an already-used
@@ -160,5 +184,5 @@ export async function GET(request: Request) {
     return redirectWithSession(`${redirectOrigin}${next}`);
   }
 
-  return redirectWithSession(`${redirectOrigin}/login?error=auth_callback_failed`);
+  return redirectWithSession(`${redirectOrigin}/login?error=${callbackErrorCode}`);
 }

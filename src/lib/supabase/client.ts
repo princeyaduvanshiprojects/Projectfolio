@@ -5,7 +5,7 @@ import {
   buildBaseCookieOptions,
   getAuthCookieOptions,
   getCookieDomain,
-  isSupabaseAuthSessionCookieName,
+  isSupabaseCookieName,
   parseDocumentCookies,
   serializeCookieHeader,
 } from "./cookies";
@@ -57,7 +57,7 @@ export function createClient(): SupabaseClient {
                 !isClearing &&
                 targetDomain &&
                 resolved.domain === targetDomain &&
-                isSupabaseAuthSessionCookieName(name) &&
+                isSupabaseCookieName(name) &&
                 !clearedHostOnly.has(name)
               ) {
                 clearedHostOnly.add(name);

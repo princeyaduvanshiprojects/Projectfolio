@@ -1,4 +1,4 @@
-export const PRODUCTION_SITE_URL = "https://projectfolio.store";
+export const PRODUCTION_SITE_URL = "https://www.projectfolio.store";
 export const AUTH_NEXT_COOKIE_NAME = "pf_auth_next";
 
 function normalizeUrl(raw: string): string {
@@ -30,6 +30,17 @@ export function isLocalOrigin(rawHostOrUrl: string): boolean {
       hostname === "127.0.0.1" ||
       hostname === "[::1]"
     );
+  } catch {
+    return false;
+  }
+}
+
+export function isPreviewAppOrigin(rawHostOrUrl: string): boolean {
+  try {
+    const hostname = rawHostOrUrl.includes("://")
+      ? new URL(rawHostOrUrl).hostname.toLowerCase()
+      : rawHostOrUrl.split(":")[0].toLowerCase();
+    return hostname.endsWith(".run.app");
   } catch {
     return false;
   }
@@ -80,11 +91,15 @@ export function getSiteUrl(): string {
 }
 
 // Explicitly returns the exact OAuth callback URL without query strings so it
-// matches strict Supabase Redirect URL allowlist entries.
-// - Local dev (localhost / 127.0.0.1): preserves the local origin (e.g. http://localhost:3000/auth/callback)
-// - Production / Vercel hostnames: always uses NEXT_PUBLIC_SITE_URL (defaulting to https://projectfolio.store)
+// matches strict Supabase Redirect URL allowlist entries and avoids 308 redirect hops.
+// - Local dev (localhost / 127.0.0.1) & AI Studio preview (*.run.app): preserves origin so PKCE cookies stay on the same host
+// - Production / Vercel hostnames: always uses NEXT_PUBLIC_SITE_URL (defaulting to https://www.projectfolio.store)
 export function getOAuthCallbackUrl(): string {
-  if (typeof window !== "undefined" && isLocalOrigin(window.location.origin)) {
+  if (
+    typeof window !== "undefined" &&
+    (isLocalOrigin(window.location.origin) ||
+      isPreviewAppOrigin(window.location.origin))
+  ) {
     return `${window.location.origin.replace(/\/+$/, "")}/auth/callback`;
   }
 
