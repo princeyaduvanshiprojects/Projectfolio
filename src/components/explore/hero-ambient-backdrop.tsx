@@ -105,21 +105,21 @@ const ENERGY_TRAILS: EnergyTrail[] = [
 function getPalette(isDark: boolean) {
   if (isDark) {
     return {
-      emerald: [16, 185, 129] as const,
-      teal: [20, 216, 192] as const,
-      cyan: [45, 185, 250] as const,
-      white: [226, 244, 252] as const,
+      emerald: [37, 99, 235] as const, // royal blue
+      teal: [14, 165, 233] as const, // sky blue
+      cyan: [56, 189, 248] as const, // bright ice-blue
+      white: [226, 240, 255] as const,
       lineBaseAlpha: 0.2,
-      lineCursorAlpha: 0.44,
-      trailBaseAlpha: 0.16,
+      lineCursorAlpha: 0.45,
+      trailBaseAlpha: 0.17,
       pulseGlowAlpha: 0.9,
       nodeBoost: 1,
     };
   }
   return {
-    emerald: [5, 150, 105] as const,
-    teal: [13, 148, 136] as const,
-    cyan: [2, 132, 199] as const,
+    emerald: [29, 78, 216] as const, // cobalt blue
+    teal: [2, 132, 199] as const, // sky-600
+    cyan: [14, 165, 233] as const, // sky-500
     white: [15, 23, 42] as const,
     lineBaseAlpha: 0.13,
     lineCursorAlpha: 0.3,
@@ -537,24 +537,24 @@ export function HeroAmbientBackdrop() {
           "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 62%, rgba(0,0,0,0) 100%)",
       }}
     >
-      {/* Layer 1: Atmospheric Emerald & Cyan Aurora Lighting */}
-      <div className="pf-aurora absolute -left-[12%] -top-[20%] h-[580px] w-[580px] rounded-full bg-[#0284c7]/12 blur-[130px] dark:bg-[#10b981]/14" />
+      {/* Layer 1: Atmospheric Sapphire & Sky-Blue Aurora Lighting */}
+      <div className="pf-aurora absolute -left-[12%] -top-[20%] h-[580px] w-[580px] rounded-full bg-[#0284c7]/14 blur-[130px] dark:bg-[#2563eb]/18" />
       <div
-        className="pf-aurora absolute -right-[10%] top-[2%] h-[560px] w-[560px] rounded-full bg-[#0d9488]/12 blur-[135px] dark:bg-[#14d8c0]/15"
+        className="pf-aurora absolute -right-[10%] top-[2%] h-[560px] w-[560px] rounded-full bg-[#2563eb]/12 blur-[135px] dark:bg-[#0ea5e9]/16"
         style={{ animationDelay: "3.2s" }}
       />
       <div
-        className="pf-aurora absolute left-[32%] -top-[14%] h-[420px] w-[540px] rounded-full bg-[#0284c7]/8 blur-[120px] dark:bg-[#2db9fa]/12"
+        className="pf-aurora absolute left-[32%] -top-[14%] h-[420px] w-[540px] rounded-full bg-[#0284c7]/10 blur-[120px] dark:bg-[#38bdf8]/12"
         style={{ animationDelay: "5.5s" }}
       />
-      <div className="absolute left-1/2 top-[34%] h-[280px] w-[680px] -translate-x-1/2 rounded-full bg-[#0d9488]/5 blur-[110px] dark:bg-[#10b981]/8" />
+      <div className="absolute left-1/2 top-[34%] h-[280px] w-[680px] -translate-x-1/2 rounded-full bg-[#0284c7]/6 blur-[110px] dark:bg-[#1d4ed8]/12" />
 
       {/* Layer 2: Ultra-Faint Architectural Engineering Dot Grid */}
       <div
         className="absolute inset-0 opacity-[0.18] dark:opacity-[0.22]"
         style={{
           backgroundImage:
-            "radial-gradient(circle, rgba(20, 216, 192, 0.45) 1px, transparent 1px)",
+            "radial-gradient(circle, rgba(56, 189, 248, 0.48) 1px, transparent 1px)",
           backgroundSize: "34px 34px",
           WebkitMaskImage:
             "radial-gradient(ellipse 80% 72% at 50% 34%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 80%)",
@@ -572,29 +572,29 @@ export function HeroAmbientBackdrop() {
         <div className="pf-tile-float-a absolute left-[2.5%] top-[21%] hidden md:flex lg:left-[4.5%] lg:top-[18%] w-[108px] lg:w-[132px] flex-col gap-2 rounded-2xl p-2.5 pf-glass-tile opacity-92 dark:opacity-95">
           <div className="flex items-center justify-between border-b border-border-subtle/40 pb-1.5">
             <div className="flex items-center gap-1">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#2db9fa]/80" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#14d8c0]/80" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]/60" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#38bdf8]/85" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#60a5fa]/85" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2563eb]/70" />
             </div>
-            <Globe className="h-3 w-3 text-[#0d9488] dark:text-[#14d8c0]" />
+            <Globe className="h-3 w-3 text-[#0284c7] dark:text-[#38bdf8]" />
           </div>
           <div className="space-y-1.5">
-            <div className="h-2 w-3/4 rounded-full bg-[#14d8c0]/35" />
-            <div className="h-1.5 w-full rounded-full bg-[#2db9fa]/20" />
+            <div className="h-2 w-3/4 rounded-full bg-[#38bdf8]/35" />
+            <div className="h-1.5 w-full rounded-full bg-[#60a5fa]/22" />
             <div className="grid grid-cols-2 gap-1 pt-0.5">
-              <div className="h-5 rounded-md border border-[#14d8c0]/25 bg-[#14d8c0]/10" />
-              <div className="h-5 rounded-md border border-[#2db9fa]/25 bg-[#2db9fa]/10" />
+              <div className="h-5 rounded-md border border-[#38bdf8]/25 bg-[#0ea5e9]/12" />
+              <div className="h-5 rounded-md border border-[#60a5fa]/25 bg-[#2563eb]/14" />
             </div>
           </div>
-          <span className="pt-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0d9488] dark:text-[#14d8c0]/95">
+          <span className="pt-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0284c7] dark:text-[#38bdf8]">
             Websites
           </span>
         </div>
 
         {/* Floating Robotics Glass Node */}
         <div className="pf-tile-sat-a absolute left-[12.5%] top-[6.5%] hidden xl:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-85">
-          <Bot className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_12px_rgba(45,185,250,0.75)]" />
-          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#2db9fa]/90">
+          <Bot className="h-5 w-5 text-[#0284c7] dark:text-[#38bdf8] dark:drop-shadow-[0_0_12px_rgba(56,189,248,0.75)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#7dd3fc]">
             Robots
           </span>
         </div>
@@ -604,8 +604,8 @@ export function HeroAmbientBackdrop() {
           className="pf-tile-sat-b absolute left-[8.5%] top-[49%] hidden lg:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-82"
           style={{ animationDelay: "1.4s" }}
         >
-          <Cpu className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_12px_rgba(20,216,192,0.7)]" />
-          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0d9488] dark:text-[#14d8c0]/90">
+          <Cpu className="h-5 w-5 text-[#1d4ed8] dark:text-[#60a5fa] dark:drop-shadow-[0_0_12px_rgba(96,165,250,0.7)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#1d4ed8] dark:text-[#93c5fd]">
             Electronics
           </span>
         </div>
@@ -615,7 +615,7 @@ export function HeroAmbientBackdrop() {
           className="pf-tile-sat-a absolute left-[1.8%] top-[60%] hidden 2xl:flex h-11 w-11 items-center justify-center rounded-xl pf-glass-tile opacity-65"
           style={{ animationDelay: "2.3s" }}
         >
-          <Wifi className="h-4 w-4 text-[#0284c7] dark:text-[#2db9fa]" />
+          <Wifi className="h-4 w-4 text-[#0284c7] dark:text-[#38bdf8]" />
         </div>
       </div>
 
@@ -623,20 +623,20 @@ export function HeroAmbientBackdrop() {
       <div className="pf-parallax-near absolute inset-0">
         {/* Mini Floating 3D Mobile App Card */}
         <div className="pf-tile-float-b absolute right-[2.5%] top-[20%] hidden md:flex lg:right-[5%] lg:top-[17%] w-[78px] lg:w-[92px] flex-col gap-1.5 rounded-[20px] p-2.5 pf-glass-tile opacity-92 dark:opacity-95">
-          <div className="mx-auto h-1 w-7 rounded-full bg-[#2db9fa]/45" />
-          <div className="flex flex-1 flex-col gap-1.5 rounded-xl border border-[#2db9fa]/25 bg-[#080c15]/30 p-1.5 dark:bg-[#080c15]/50">
+          <div className="mx-auto h-1 w-7 rounded-full bg-[#38bdf8]/45" />
+          <div className="flex flex-1 flex-col gap-1.5 rounded-xl border border-[#38bdf8]/25 bg-[#080c15]/30 p-1.5 dark:bg-[#080c15]/50">
             <div className="flex items-center justify-between">
-              <Smartphone className="h-3.5 w-3.5 text-[#0284c7] dark:text-[#2db9fa]" />
-              <span className="h-1.5 w-1.5 rounded-full bg-[#14d8c0]" />
+              <Smartphone className="h-3.5 w-3.5 text-[#0284c7] dark:text-[#38bdf8]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#60a5fa]" />
             </div>
-            <div className="h-1.5 w-full rounded-full bg-[#2db9fa]/35" />
-            <div className="h-1.5 w-2/3 rounded-full bg-[#14d8c0]/25" />
+            <div className="h-1.5 w-full rounded-full bg-[#38bdf8]/35" />
+            <div className="h-1.5 w-2/3 rounded-full bg-[#60a5fa]/28" />
             <div className="mt-0.5 grid grid-cols-2 gap-1">
-              <div className="h-4 rounded bg-[#14d8c0]/20" />
-              <div className="h-4 rounded bg-[#2db9fa]/20" />
+              <div className="h-4 rounded bg-[#0ea5e9]/20" />
+              <div className="h-4 rounded bg-[#2563eb]/22" />
             </div>
           </div>
-          <span className="text-center font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0284c7] dark:text-[#2db9fa]/95">
+          <span className="text-center font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0284c7] dark:text-[#38bdf8]">
             Apps
           </span>
         </div>
@@ -646,8 +646,8 @@ export function HeroAmbientBackdrop() {
           className="pf-tile-sat-b absolute right-[13%] top-[6.5%] hidden xl:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-85"
           style={{ animationDelay: "0.8s" }}
         >
-          <BrainCircuit className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_12px_rgba(20,216,192,0.7)]" />
-          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0d9488] dark:text-[#14d8c0]/90">
+          <BrainCircuit className="h-5 w-5 text-[#1d4ed8] dark:text-[#60a5fa] dark:drop-shadow-[0_0_12px_rgba(96,165,250,0.7)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#1d4ed8] dark:text-[#93c5fd]">
             AI / ML
           </span>
         </div>
@@ -657,8 +657,8 @@ export function HeroAmbientBackdrop() {
           className="pf-tile-sat-a absolute right-[9%] top-[49%] hidden lg:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-82"
           style={{ animationDelay: "2.1s" }}
         >
-          <CircuitBoard className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_12px_rgba(45,185,250,0.65)]" />
-          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#2db9fa]/90">
+          <CircuitBoard className="h-5 w-5 text-[#0284c7] dark:text-[#38bdf8] dark:drop-shadow-[0_0_12px_rgba(56,189,248,0.68)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#7dd3fc]">
             Hardware
           </span>
         </div>
@@ -668,7 +668,7 @@ export function HeroAmbientBackdrop() {
           className="pf-tile-sat-b absolute right-[2%] top-[60%] hidden 2xl:flex h-11 w-11 items-center justify-center rounded-xl pf-glass-tile opacity-65"
           style={{ animationDelay: "1.7s" }}
         >
-          <Terminal className="h-4 w-4 text-[#0d9488] dark:text-[#14d8c0]" />
+          <Terminal className="h-4 w-4 text-[#0284c7] dark:text-[#60a5fa]" />
         </div>
       </div>
     </div>
