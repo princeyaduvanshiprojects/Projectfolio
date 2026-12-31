@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { loginAction } from "@/lib/actions/auth";
 
 function getInitialError(urlError: string | null): string | null {
@@ -83,6 +84,23 @@ function LoginFormInner() {
           <span>Signed in successfully. Opening your workspace...</span>
         </div>
       )}
+
+      <div className="space-y-4">
+        <GoogleAuthButton
+          mode="login"
+          next={next}
+          disabled={loading || redirecting}
+          onError={(msg) => setError(msg)}
+        />
+
+        <div className="relative flex items-center">
+          <div className="flex-1 border-t border-border-subtle" />
+          <span className="px-3 text-xs uppercase tracking-wider text-text-subtle">
+            or continue with email
+          </span>
+          <div className="flex-1 border-t border-border-subtle" />
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

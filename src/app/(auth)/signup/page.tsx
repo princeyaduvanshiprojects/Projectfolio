@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { signUpAction } from "@/lib/actions/auth";
 
 export default function SignupPage() {
@@ -81,6 +82,23 @@ export default function SignupPage() {
           <span>{successMsg}</span>
         </div>
       )}
+
+      <div className="space-y-4">
+        <GoogleAuthButton
+          mode="signup"
+          next="/onboarding"
+          disabled={loading || Boolean(successMsg)}
+          onError={(msg) => setError(msg)}
+        />
+
+        <div className="relative flex items-center">
+          <div className="flex-1 border-t border-border-subtle" />
+          <span className="px-3 text-xs uppercase tracking-wider text-text-subtle">
+            or sign up with email
+          </span>
+          <div className="flex-1 border-t border-border-subtle" />
+        </div>
+      </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div>

@@ -42,8 +42,23 @@ export async function GET(request: Request) {
   const supabase = await createClient();
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      if (data.user) {
+        const { data: profile } = await supabase
+          .from("profiles")
+          .select("onboarding_completed, is_suspended")
+          .eq("id", data.user.id)
+          .maybeSingle();
+
+        if (profile?.is_suspended) {
+          await supabase.auth.signOut();
+          return NextResponse.redirect(`${redirectOrigin}/login?error=account_suspended`);
+        }
+        if (!profile || !profile.onboarding_completed) {
+          return NextResponse.redirect(`${redirectOrigin}/onboarding`);
+        }
+      }
       return NextResponse.redirect(`${redirectOrigin}${next}`);
     }
   } else if (tokenHash && type && ALLOWED_OTP_TYPES.has(type)) {

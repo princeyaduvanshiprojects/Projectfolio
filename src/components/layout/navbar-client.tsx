@@ -183,7 +183,7 @@ export function NavbarClient({
                 Log In
               </Link>
               <Link href="/signup" className={buttonClasses("primary", "sm", "h-9 px-4 whitespace-nowrap shrink-0")}>
-                Sign Up
+                Get Started Free
               </Link>
             </div>
           )}
@@ -272,7 +272,7 @@ export function NavbarClient({
                   onClick={() => setMobileOpen(false)}
                   className={buttonClasses("primary", "md", "w-full")}
                 >
-                  Sign Up
+                  Get Started Free
                 </Link>
               </>
             )}

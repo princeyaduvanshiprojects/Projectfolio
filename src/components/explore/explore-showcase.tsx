@@ -134,16 +134,16 @@ export function ExploreShowcase({
       {/* Centered Hero Header + Unified Search Bar */}
       <section className="mx-auto max-w-4xl text-center">
         <h1 className="text-balance text-4xl font-bold tracking-[-0.035em] text-text-main sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-          Your Projects{" "}
-          <br className="sm:hidden" />
+          Your Projects Deserve
+          <br />
           <span className="bg-gradient-to-r from-[#0284c7] to-[#0d9488] bg-clip-text text-transparent dark:from-[#2db9fa] dark:to-[#14d8c0]">
-            Deserve the Spotlight.
+            the Spotlight.
           </span>
         </h1>
         <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-muted sm:text-[16px]">
-          Discover innovative projects across technology, AI, software, hardware, and research.
+          Discover inspiring projects across technology, AI, software, hardware, and research.
           <br className="hidden md:inline" />{" "}
-          Showcase your work, connect with fellow enthusiasts, collaborate on ideas, discuss innovations, and give every contributor the recognition they deserve.
+          Connect with enthusiasts, showcase your work, collaborate on ideas, and give every contributor the recognition they deserve.
         </p>
 
         {/* Centered Unified Search + Filters Control */}
