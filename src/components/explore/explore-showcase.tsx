@@ -114,19 +114,34 @@ export function ExploreShowcase({
     return page - 2 + idx;
   });
 
+  const orderedCategories = React.useMemo(() => {
+    const list = [...categories];
+    const webIdx = list.findIndex(
+      (c) => c.slug === "web-development" || c.name.toLowerCase().includes("web development")
+    );
+    const appIdx = list.findIndex(
+      (c) => c.slug === "app-development" || c.name.toLowerCase().includes("app development")
+    );
+    if (webIdx > -1 && appIdx > -1 && webIdx > appIdx) {
+      const [webCat] = list.splice(webIdx, 1);
+      list.splice(appIdx, 0, webCat);
+    }
+    return list;
+  }, [categories]);
+
   return (
     <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-12 sm:px-6 lg:px-8">
       {/* Centered Hero Header + Unified Search Bar */}
       <section className="mx-auto max-w-3xl text-center">
         <h1 className="text-balance text-4xl font-bold tracking-[-0.03em] text-text-main sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
-          Build. Showcase.
+          Your Projects
           <br />
           <span className="bg-gradient-to-r from-[#0284c7] to-[#0d9488] bg-clip-text text-transparent dark:from-[#2db9fa] dark:to-[#14d8c0]">
-            Get Discovered.
+            Deserve the Spotlight.
           </span>
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-balance text-[15px] leading-relaxed text-text-muted sm:text-base">
-          Discover real engineering and technology student projects, credit every teammate accurately, and explore builds across software, AI, hardware, and research.
+          Discover innovative projects across technology, AI, software, hardware, and research. Showcase your work, connect with fellow enthusiasts, collaborate on ideas, discuss innovations, and give every contributor the recognition they deserve.
         </p>
 
         {/* Centered Unified Search + Filters Control */}
@@ -250,7 +265,7 @@ export function ExploreShowcase({
         >
           All Projects
         </button>
-        {categories.map((cat) => {
+        {orderedCategories.map((cat) => {
           const active = activeCategory === cat.slug;
           return (
             <button

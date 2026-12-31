@@ -29,16 +29,33 @@ function mapProjectRow(row: Record<string, unknown>): Project {
   };
 }
 
+function orderCategories(list: Category[]): Category[] {
+  const ordered = [...list];
+  const webIdx = ordered.findIndex(
+    (c) => c.slug === "web-development" || c.name.toLowerCase().includes("web development")
+  );
+  const appIdx = ordered.findIndex(
+    (c) => c.slug === "app-development" || c.name.toLowerCase().includes("app development")
+  );
+  if (webIdx > -1 && appIdx > -1 && webIdx > appIdx) {
+    const [webCat] = ordered.splice(webIdx, 1);
+    ordered.splice(appIdx, 0, webCat);
+  }
+  return ordered;
+}
+
 export async function getCategories(): Promise<Category[]> {
   if (!isSupabaseConfigured()) {
-    return DEFAULT_CATEGORIES.map((c, idx) => ({
-      id: `default-cat-${idx}`,
-      name: c.name,
-      slug: c.slug,
-      description: c.description,
-      is_active: true,
-      created_at: "",
-    }));
+    return orderCategories(
+      DEFAULT_CATEGORIES.map((c, idx) => ({
+        id: `default-cat-${idx}`,
+        name: c.name,
+        slug: c.slug,
+        description: c.description,
+        is_active: true,
+        created_at: "",
+      }))
+    );
   }
 
   try {
@@ -48,7 +65,7 @@ export async function getCategories(): Promise<Category[]> {
       .select("*")
       .eq("is_active", true)
       .order("name");
-    return (data as Category[]) || [];
+    return orderCategories((data as Category[]) || []);
   } catch {
     return [];
   }

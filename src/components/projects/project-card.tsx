@@ -98,13 +98,27 @@ export function ProjectCard({
     </div>
   );
 
+  const fullHeading = project.tagline
+    ? `${project.title} - ${project.tagline}`
+    : project.title;
+
   const details = (
     <div className="flex flex-1 flex-col p-3.5">
-      <h3 className="truncate text-[13.5px] font-semibold tracking-[-0.01em] text-text-main transition-colors group-hover:text-accent">
-        {project.title}
+      <h3
+        title={fullHeading}
+        className="line-clamp-2 min-h-[2.6em] text-[13.5px] leading-[1.3] tracking-[-0.01em] text-text-main transition-colors"
+      >
+        <span className="font-semibold group-hover:text-accent">
+          {project.title}
+        </span>
+        {project.tagline && (
+          <span className="font-normal text-text-muted">
+            {" "}— {project.tagline}
+          </span>
+        )}
       </h3>
 
-      <div className="mt-1 flex items-center gap-1.5 truncate text-[12px] text-text-muted">
+      <div className="mt-1.5 flex items-center gap-1.5 truncate text-[12px] text-text-muted">
         <span className="truncate">{project.category?.name || project.project_type}</span>
         <span aria-hidden="true" className="text-text-subtle">
           ·
