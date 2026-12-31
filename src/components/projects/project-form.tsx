@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { ImageUpload } from "./image-upload";
 import { MultiImageUpload, type ReferenceImageItem } from "./multi-image-upload";
+import { ProjectGallery } from "./project-gallery";
 import { VideoUpload } from "./video-upload";
 import {
   PROJECT_STATUSES,
@@ -214,12 +215,23 @@ export function ProjectForm({
             Back to Editor
           </Button>
         </div>
-        <div className="rounded-2xl border border-border-main bg-bg-card overflow-hidden">
-          {coverImageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={coverImageUrl} alt={title} className="w-full max-h-[380px] object-cover" />
+        <div className="rounded-2xl border border-border-main bg-bg-card p-5 sm:p-8 space-y-6">
+          {(coverImageUrl || gallery.length > 0) && (
+            <ProjectGallery
+              coverImageUrl={coverImageUrl}
+              media={gallery.map((item, idx) => ({
+                id: `preview-${idx}`,
+                project_id: "preview",
+                media_url: item.url,
+                media_type: "image",
+                alt_text: item.alt_text || `${title || "Project"} reference ${idx + 1}`,
+                display_order: idx,
+                created_at: "",
+              }))}
+              projectTitle={title || "Untitled Project"}
+            />
           )}
-          <div className="p-6 sm:p-8 space-y-4">
+          <div className="space-y-4">
             <div className="flex flex-wrap gap-2 text-xs text-accent-sky">
               <span>{projectType}</span>
               <span>•</span>
@@ -230,33 +242,6 @@ export function ProjectForm({
             <div className="prose prose-invert max-w-none whitespace-pre-wrap text-sm text-text-main pt-2">
               {description || "Project overview will appear here."}
             </div>
-            {gallery.length > 0 && (
-              <div className="space-y-3 border-t border-border-subtle pt-5">
-                <h3 className="text-sm font-semibold text-text-main">
-                  Reference Images ({gallery.length})
-                </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {gallery.map((item, idx) => (
-                    <figure
-                      key={`${item.url}-${idx}`}
-                      className="overflow-hidden rounded-xl border border-border-main bg-bg-secondary"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={item.url}
-                        alt={item.alt_text || `${title || "Project"} reference ${idx + 1}`}
-                        className="aspect-[16/10] w-full object-cover"
-                      />
-                      {item.alt_text && (
-                        <figcaption className="border-t border-border-subtle px-3 py-1.5 text-xs text-text-muted">
-                          {item.alt_text}
-                        </figcaption>
-                      )}
-                    </figure>
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
         </div>
       </div>

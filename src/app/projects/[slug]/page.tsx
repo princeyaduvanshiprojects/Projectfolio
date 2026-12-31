@@ -140,16 +140,13 @@ export default async function ProjectDetailPage({
             />
           </div>
 
-          {/* Cover Image */}
-          {safeCover && (
-            <div className="overflow-hidden rounded-2xl border border-border-main bg-bg-secondary shadow-lg">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={safeCover}
-                alt={project.title}
-                className="w-full max-h-[520px] object-cover"
-              />
-            </div>
+          {/* Cover Image & Reference Thumbnails (Product Hunt style) */}
+          {(safeCover || (project.media && project.media.length > 0)) && (
+            <ProjectGallery
+              coverImageUrl={safeCover}
+              media={project.media || []}
+              projectTitle={project.title}
+            />
           )}
 
           {/* Main Grid */}
@@ -218,12 +215,6 @@ export default async function ProjectDetailPage({
                   </section>
                 )}
 
-              {project.media && project.media.length > 0 && (
-                <ProjectGallery
-                  media={project.media}
-                  projectTitle={project.title}
-                />
-              )}
             </div>
 
             {/* Sidebar Details */}
