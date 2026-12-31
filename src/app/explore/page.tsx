@@ -2,6 +2,7 @@ import * as React from "react";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
 import { ExploreShowcase } from "@/components/explore/explore-showcase";
+import { HeroAmbientBackdrop } from "@/components/explore/hero-ambient-backdrop";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getCategories, getTechnologies, searchProjects } from "@/lib/queries/projects";
 import { filterPreviewProjects } from "@/lib/showcase-previews";
@@ -73,22 +74,25 @@ export default async function ExplorePage({
   return (
     <div className="min-h-screen flex flex-col bg-bg-main">
       <Navbar />
-      <main className="flex-1">
-        <React.Suspense
-          fallback={<div className="mx-auto max-w-[1400px] px-6 py-24 text-center text-sm text-text-muted">Loading projects...</div>}
-        >
-          <ExploreShowcase
-            basePath="/explore"
-            categories={categories}
-            technologies={usePreview ? previewTechnologies : technologies}
-            projects={data.projects}
-            total={data.total}
-            page={data.page}
-            totalPages={data.totalPages}
-            isAuthenticated={Boolean(userId)}
-            isPreviewMode={usePreview}
-          />
-        </React.Suspense>
+      <main className="relative flex-1 overflow-x-clip">
+        <HeroAmbientBackdrop />
+        <div className="relative z-10">
+          <React.Suspense
+            fallback={<div className="mx-auto max-w-[1400px] px-6 py-24 text-center text-sm text-text-muted">Loading projects...</div>}
+          >
+            <ExploreShowcase
+              basePath="/explore"
+              categories={categories}
+              technologies={usePreview ? previewTechnologies : technologies}
+              projects={data.projects}
+              total={data.total}
+              page={data.page}
+              totalPages={data.totalPages}
+              isAuthenticated={Boolean(userId)}
+              isPreviewMode={usePreview}
+            />
+          </React.Suspense>
+        </div>
       </main>
       <Footer />
     </div>
