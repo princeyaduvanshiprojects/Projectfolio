@@ -3,257 +3,595 @@
 import * as React from "react";
 import { Cpu, Database, FlaskConical, GitBranch } from "lucide-react";
 
-const STAR_NODES = [
-  { top: "10%", left: "6%", size: "h-1 w-1", delay: "0s", color: "bg-[#2db9fa]/70" },
-  { top: "16%", left: "19%", size: "h-1.5 w-1.5", delay: "1.1s", color: "bg-[#14d8c0]/80" },
-  { top: "27%", left: "14%", size: "h-1 w-1", delay: "2.3s", color: "bg-white/60 dark:bg-[#93a4bc]/80" },
-  { top: "38%", left: "5%", size: "h-1.5 w-1.5", delay: "0.6s", color: "bg-[#2db9fa]/65" },
-  { top: "51%", left: "19%", size: "h-1 w-1", delay: "1.9s", color: "bg-[#14d8c0]/75" },
-  { top: "63%", left: "9%", size: "h-1 w-1", delay: "2.8s", color: "bg-[#2db9fa]/70" },
-  { top: "71%", left: "24%", size: "h-1.5 w-1.5", delay: "1.3s", color: "bg-[#14d8c0]/65" },
-  { top: "12%", right: "8%", size: "h-1 w-1", delay: "0.5s", color: "bg-[#14d8c0]/75" },
-  { top: "19%", right: "21%", size: "h-1.5 w-1.5", delay: "1.7s", color: "bg-[#2db9fa]/80" },
-  { top: "31%", right: "14%", size: "h-1 w-1", delay: "2.6s", color: "bg-white/60 dark:bg-[#93a4bc]/80" },
-  { top: "43%", right: "5%", size: "h-1.5 w-1.5", delay: "0.9s", color: "bg-[#14d8c0]/65" },
-  { top: "55%", right: "19%", size: "h-1 w-1", delay: "2.1s", color: "bg-[#2db9fa]/75" },
-  { top: "65%", right: "11%", size: "h-1 w-1", delay: "3.2s", color: "bg-[#14d8c0]/70" },
-  { top: "72%", right: "26%", size: "h-1.5 w-1.5", delay: "1.4s", color: "bg-[#2db9fa]/65" },
-  { top: "8%", left: "34%", size: "h-1 w-1", delay: "2.5s", color: "bg-[#2db9fa]/50" },
-  { top: "11%", right: "33%", size: "h-1 w-1", delay: "1.2s", color: "bg-[#14d8c0]/50" },
-  { top: "68%", left: "40%", size: "h-1 w-1", delay: "0.8s", color: "bg-[#14d8c0]/45" },
-  { top: "66%", right: "39%", size: "h-1 w-1", delay: "2.9s", color: "bg-[#2db9fa]/45" },
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  radius: number;
+  depth: number;
+  baseAlpha: number;
+  phase: number;
+  hue: "emerald" | "teal" | "cyan" | "white";
+  isHub: boolean;
+}
+
+interface EnergyTrail {
+  p0: [number, number];
+  p1: [number, number];
+  p2: [number, number];
+  p3: [number, number];
+  color: "emerald" | "cyan" | "teal";
+  pulses: Array<{ offset: number; speed: number; tail: number }>;
+}
+
+// Analytical cubic bezier point evaluation (normalized 0..1 coordinates)
+function cubicBezier(
+  p0: [number, number],
+  p1: [number, number],
+  p2: [number, number],
+  p3: [number, number],
+  t: number
+): [number, number] {
+  const u = 1 - t;
+  const tt = t * t;
+  const uu = u * u;
+  const uuu = uu * u;
+  const ttt = tt * t;
+  return [
+    uuu * p0[0] + 3 * uu * t * p1[0] + 3 * u * tt * p2[0] + ttt * p3[0],
+    uuu * p0[1] + 3 * uu * t * p1[1] + 3 * u * tt * p2[1] + ttt * p3[1],
+  ];
+}
+
+// 4 sweeping bezier energy paths that frame the hero copy without crossing heavily through the text
+const ENERGY_TRAILS: EnergyTrail[] = [
+  {
+    // Lower-left to upper-left sweeping arc
+    p0: [-0.04, 0.82],
+    p1: [0.16, 0.62],
+    p2: [0.06, 0.16],
+    p3: [0.36, -0.04],
+    color: "teal",
+    pulses: [
+      { offset: 0.08, speed: 0.048, tail: 0.14 },
+      { offset: 0.6, speed: 0.048, tail: 0.11 },
+    ],
+  },
+  {
+    // Upper-right to lower-right sweeping arc
+    p0: [0.64, -0.04],
+    p1: [0.94, 0.18],
+    p2: [0.84, 0.62],
+    p3: [1.04, 0.84],
+    color: "cyan",
+    pulses: [
+      { offset: 0.25, speed: 0.044, tail: 0.14 },
+      { offset: 0.78, speed: 0.044, tail: 0.1 },
+    ],
+  },
+  {
+    // Wide subtle horizon orbit passing gently below the search bar
+    p0: [-0.06, 0.62],
+    p1: [0.28, 0.94],
+    p2: [0.72, 0.94],
+    p3: [1.06, 0.6],
+    color: "emerald",
+    pulses: [
+      { offset: 0.15, speed: 0.036, tail: 0.12 },
+      { offset: 0.68, speed: 0.036, tail: 0.09 },
+    ],
+  },
+  {
+    // Upper canopy energy ribbon linking both sides
+    p0: [-0.04, 0.18],
+    p1: [0.28, -0.06],
+    p2: [0.72, -0.06],
+    p3: [1.04, 0.2],
+    color: "cyan",
+    pulses: [{ offset: 0.42, speed: 0.032, tail: 0.12 }],
+  },
 ];
 
+function getPalette(isDark: boolean) {
+  if (isDark) {
+    return {
+      emerald: [16, 185, 129] as const,
+      teal: [20, 216, 192] as const,
+      cyan: [45, 185, 250] as const,
+      white: [226, 244, 252] as const,
+      lineBaseAlpha: 0.2,
+      lineCursorAlpha: 0.44,
+      trailBaseAlpha: 0.16,
+      pulseGlowAlpha: 0.9,
+      nodeBoost: 1,
+    };
+  }
+  return {
+    emerald: [5, 150, 105] as const,
+    teal: [13, 148, 136] as const,
+    cyan: [2, 132, 199] as const,
+    white: [15, 23, 42] as const,
+    lineBaseAlpha: 0.13,
+    lineCursorAlpha: 0.3,
+    trailBaseAlpha: 0.12,
+    pulseGlowAlpha: 0.65,
+    nodeBoost: 0.72,
+  };
+}
+
+function rgba(rgb: readonly [number, number, number], a: number) {
+  return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a.toFixed(3)})`;
+}
+
 export function HeroAmbientBackdrop() {
-  const containerRef = React.useRef<HTMLDivElement>(null);
+  const wrapperRef = React.useRef<HTMLDivElement>(null);
+  const canvasRef = React.useRef<HTMLCanvasElement>(null);
 
   React.useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+    const wrapper = wrapperRef.current;
+    const canvas = canvasRef.current;
+    if (!wrapper || !canvas) return;
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
 
     const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hasHover = window.matchMedia("(hover: hover)").matches;
-    if (prefersReduced || !hasHover) return;
 
+    let width = wrapper.clientWidth || window.innerWidth;
+    let height = wrapper.clientHeight || 780;
+    let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let isDark = document.documentElement.classList.contains("dark");
+    let isVisible = true;
+    let isTabActive = !document.hidden;
     let rafId: number | null = null;
-    let targetX = 0;
-    let targetY = 0;
+    let lastTime = performance.now();
+    let elapsed = 0;
 
-    function handleMove(e: PointerEvent) {
-      targetX = (e.clientX / window.innerWidth - 0.5) * 2;
-      targetY = (e.clientY / window.innerHeight - 0.5) * 2;
-      if (rafId === null) {
-        rafId = window.requestAnimationFrame(() => {
-          if (el) {
-            el.style.setProperty("--pf-px", targetX.toFixed(3));
-            el.style.setProperty("--pf-py", targetY.toFixed(3));
-          }
-          rafId = null;
+    // Smooth interpolated pointer coordinates (-9999 when inactive)
+    const pointer = { x: -9999, y: -9999, tx: -9999, ty: -9999, active: false };
+
+    let particles: Particle[] = [];
+
+    function createParticles(w: number, h: number): Particle[] {
+      // Scale particle density smoothly by viewport area
+      const targetCount = w < 640 ? 52 : w < 1024 ? 88 : Math.min(138, Math.round((w * h) / 8600));
+      const list: Particle[] = [];
+
+      for (let i = 0; i < targetCount; i++) {
+        // Gentle bias placing slightly more hubs in the flanks to frame the center headline
+        let x = Math.random() * w;
+        const y = Math.random() * h;
+        const centerDist = Math.abs(x - w * 0.5) / (w * 0.5);
+        if (centerDist < 0.28 && Math.random() < 0.45) {
+          x = Math.random() < 0.5 ? Math.random() * w * 0.34 : w * 0.66 + Math.random() * w * 0.34;
+        }
+
+        const depth = 0.35 + Math.random() * 0.65;
+        const isHub = Math.random() < 0.14;
+        const roll = Math.random();
+        const hue: Particle["hue"] =
+          roll < 0.36 ? "teal" : roll < 0.68 ? "cyan" : roll < 0.9 ? "emerald" : "white";
+
+        const speedScale = 0.1 + depth * 0.18;
+        const angle = Math.random() * Math.PI * 2;
+
+        list.push({
+          x,
+          y,
+          vx: Math.cos(angle) * speedScale,
+          vy: Math.sin(angle) * speedScale,
+          radius: isHub ? 2.1 + depth * 1.4 : 0.9 + depth * 1.35,
+          depth,
+          baseAlpha: (isHub ? 0.68 : 0.28) + depth * 0.28,
+          phase: Math.random() * Math.PI * 2,
+          hue,
+          isHub,
         });
+      }
+      return list;
+    }
+
+    function resize() {
+      if (!wrapper || !canvas || !ctx) return;
+      width = wrapper.clientWidth || window.innerWidth;
+      height = wrapper.clientHeight || 780;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      particles = createParticles(width, height);
+    }
+
+    function drawTrails(t: number, pal: ReturnType<typeof getPalette>) {
+      if (!ctx) return;
+
+      for (const trail of ENERGY_TRAILS) {
+        const p0: [number, number] = [trail.p0[0] * width, trail.p0[1] * height];
+        const p1: [number, number] = [trail.p1[0] * width, trail.p1[1] * height];
+        const p2: [number, number] = [trail.p2[0] * width, trail.p2[1] * height];
+        const p3: [number, number] = [trail.p3[0] * width, trail.p3[1] * height];
+        const rgb = pal[trail.color];
+
+        // Faint continuous guide curve
+        const lineGrad = ctx.createLinearGradient(p0[0], p0[1], p3[0], p3[1]);
+        lineGrad.addColorStop(0, rgba(rgb, 0));
+        lineGrad.addColorStop(0.25, rgba(rgb, pal.trailBaseAlpha * 0.8));
+        lineGrad.addColorStop(0.5, rgba(rgb, pal.trailBaseAlpha * 1.2));
+        lineGrad.addColorStop(0.75, rgba(rgb, pal.trailBaseAlpha * 0.8));
+        lineGrad.addColorStop(1, rgba(rgb, 0));
+
+        ctx.beginPath();
+        ctx.moveTo(p0[0], p0[1]);
+        ctx.bezierCurveTo(p1[0], p1[1], p2[0], p2[1], p3[0], p3[1]);
+        ctx.strokeStyle = lineGrad;
+        ctx.lineWidth = 1.15;
+        ctx.stroke();
+
+        // Luminous traveling pulses along the bezier curve
+        if (prefersReduced) continue;
+
+        for (const pulse of trail.pulses) {
+          const headT = (t * pulse.speed + pulse.offset) % 1;
+          const tailStartT = Math.max(0, headT - pulse.tail);
+          const steps = 16;
+
+          for (let s = 0; s < steps; s++) {
+            const st0 = tailStartT + ((headT - tailStartT) * s) / steps;
+            const st1 = tailStartT + ((headT - tailStartT) * (s + 1)) / steps;
+            const a = cubicBezier(p0, p1, p2, p3, st0);
+            const b = cubicBezier(p0, p1, p2, p3, st1);
+            const progress = (s + 1) / steps;
+            // Fade softly near trail start/end so pulses emerge & vanish seamlessly
+            const edgeFade = Math.sin(headT * Math.PI);
+            const alpha = progress * progress * pal.pulseGlowAlpha * edgeFade * 0.72;
+
+            ctx.beginPath();
+            ctx.moveTo(a[0], a[1]);
+            ctx.lineTo(b[0], b[1]);
+            ctx.strokeStyle = rgba(rgb, alpha);
+            ctx.lineWidth = 1.1 + progress * 1.9;
+            ctx.lineCap = "round";
+            ctx.stroke();
+          }
+
+          // Crisp luminous photon head dot
+          const head = cubicBezier(p0, p1, p2, p3, headT);
+          const edgeFade = Math.sin(headT * Math.PI);
+          if (edgeFade > 0.05) {
+            const glow = ctx.createRadialGradient(head[0], head[1], 0, head[0], head[1], 11);
+            glow.addColorStop(0, rgba(pal.white, 0.9 * edgeFade));
+            glow.addColorStop(0.3, rgba(rgb, 0.65 * edgeFade));
+            glow.addColorStop(1, rgba(rgb, 0));
+            ctx.beginPath();
+            ctx.arc(head[0], head[1], 11, 0, Math.PI * 2);
+            ctx.fillStyle = glow;
+            ctx.fill();
+          }
+        }
       }
     }
 
-    window.addEventListener("pointermove", handleMove, { passive: true });
+    function renderFrame(dt: number) {
+      if (!ctx) return;
+      ctx.clearRect(0, 0, width, height);
+      const pal = getPalette(isDark);
+
+      // Smoothly ease cursor position for fluid parallax & synaptic highlight
+      if (pointer.active) {
+        pointer.x += (pointer.tx - pointer.x) * Math.min(1, dt * 8);
+        pointer.y += (pointer.ty - pointer.y) * Math.min(1, dt * 8);
+      }
+
+      // 1. Flowing bezier energy trails behind nodes
+      drawTrails(elapsed, pal);
+
+      // 2. Update organic particle drift
+      const linkDist = width < 640 ? 102 : 138;
+      const linkDistSq = linkDist * linkDist;
+      const cursorRadius = 190;
+      const cursorRadiusSq = cursorRadius * cursorRadius;
+
+      if (!prefersReduced) {
+        const dtScale = dt * 60;
+        for (const p of particles) {
+          // Subtle calm flow-field sway keeps motion looking organic, never chaotic
+          const swayX = Math.sin(elapsed * 0.35 + p.phase) * 0.06 * p.depth;
+          const swayY = Math.cos(elapsed * 0.3 + p.phase * 1.15) * 0.05 * p.depth;
+          p.x += (p.vx + swayX) * dtScale;
+          p.y += (p.vy + swayY) * dtScale;
+
+          // Gentle soft repulsion aura around cursor so network feels alive
+          if (pointer.active) {
+            const dx = p.x - pointer.x;
+            const dy = p.y - pointer.y;
+            const distSq = dx * dx + dy * dy;
+            if (distSq > 1 && distSq < 11000) {
+              const dist = Math.sqrt(distSq);
+              const push = ((105 - dist) / 105) * 0.28 * p.depth;
+              p.x += (dx / dist) * push * dtScale;
+              p.y += (dy / dist) * push * dtScale;
+            }
+          }
+
+          // Wrap smoothly around padded bounds
+          const pad = 24;
+          if (p.x < -pad) p.x = width + pad;
+          if (p.x > width + pad) p.x = -pad;
+          if (p.y < -pad) p.y = height + pad;
+          if (p.y > height + pad) p.y = -pad;
+        }
+      }
+
+      // 3. Dynamic neural connection lines between nearby particles
+      ctx.lineWidth = 0.85;
+      for (let i = 0; i < particles.length; i++) {
+        const a = particles[i];
+        const aNearCursor =
+          pointer.active &&
+          (a.x - pointer.x) ** 2 + (a.y - pointer.y) ** 2 < cursorRadiusSq;
+
+        for (let j = i + 1; j < particles.length; j++) {
+          const b = particles[j];
+          const dx = a.x - b.x;
+          const dy = a.y - b.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > linkDistSq) continue;
+
+          const ratio = 1 - Math.sqrt(distSq) / linkDist;
+          const depthFactor = (a.depth + b.depth) * 0.5;
+
+          // Reduce density gently directly behind the centered hero headline for crisp readability
+          const midX = (a.x + b.x) * 0.5;
+          const midY = (a.y + b.y) * 0.5;
+          const behindText =
+            Math.abs(midX - width * 0.5) < Math.min(340, width * 0.28) &&
+            midY > height * 0.08 &&
+            midY < height * 0.36;
+          const readabilityAtten = behindText ? 0.38 : 1;
+
+          let alpha = ratio * ratio * pal.lineBaseAlpha * depthFactor * readabilityAtten;
+          let color: readonly [number, number, number] =
+            a.hue === "emerald" || b.hue === "emerald" ? pal.emerald : pal.teal;
+
+          if (aNearCursor) {
+            const bCursorDistSq = (b.x - pointer.x) ** 2 + (b.y - pointer.y) ** 2;
+            if (bCursorDistSq < cursorRadiusSq) {
+              alpha += ratio * (pal.lineCursorAlpha - pal.lineBaseAlpha) * 0.7;
+              color = pal.cyan;
+            }
+          }
+
+          if (alpha < 0.012) continue;
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.strokeStyle = rgba(color, alpha);
+          ctx.stroke();
+        }
+      }
+
+      // 4. Delicate synaptic cursor connections when user moves mouse
+      if (pointer.active && !prefersReduced) {
+        for (const p of particles) {
+          const dx = p.x - pointer.x;
+          const dy = p.y - pointer.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq > cursorRadiusSq * 0.85) continue;
+          const ratio = 1 - Math.sqrt(distSq) / (cursorRadius * 0.92);
+          ctx.beginPath();
+          ctx.moveTo(pointer.x, pointer.y);
+          ctx.lineTo(p.x, p.y);
+          ctx.strokeStyle = rgba(p.isHub ? pal.cyan : pal.teal, ratio * ratio * (isDark ? 0.34 : 0.22));
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+      }
+
+      // 5. Render neural particles & glowing hub nodes
+      for (const p of particles) {
+        const twinkle = prefersReduced ? 1 : 0.78 + 0.22 * Math.sin(elapsed * 1.4 + p.phase);
+        const alpha = p.baseAlpha * twinkle * pal.nodeBoost;
+        const rgb = pal[p.hue];
+
+        if (p.isHub) {
+          const haloRadius = p.radius * 4.4;
+          const halo = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, haloRadius);
+          halo.addColorStop(0, rgba(rgb, alpha * 0.55));
+          halo.addColorStop(1, rgba(rgb, 0));
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, haloRadius, 0, Math.PI * 2);
+          ctx.fillStyle = halo;
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = rgba(rgb, alpha);
+        ctx.fill();
+      }
+    }
+
+    function loop(now: number) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+      elapsed += dt;
+      renderFrame(dt);
+      if (isVisible && isTabActive && !prefersReduced) {
+        rafId = window.requestAnimationFrame(loop);
+      } else {
+        rafId = null;
+      }
+    }
+
+    function startLoop() {
+      if (rafId !== null || prefersReduced) return;
+      if (isVisible && isTabActive) {
+        lastTime = performance.now();
+        rafId = window.requestAnimationFrame(loop);
+      }
+    }
+
+    function stopLoop() {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    }
+
+    function handleMove(e: PointerEvent) {
+      if (!wrapper || prefersReduced || !hasHover) return;
+      const rect = wrapper.getBoundingClientRect();
+      const inside = e.clientY <= rect.bottom + 80;
+      pointer.active = inside;
+      if (inside) {
+        pointer.tx = e.clientX - rect.left;
+        pointer.ty = e.clientY - rect.top;
+        if (pointer.x < -1000) {
+          pointer.x = pointer.tx;
+          pointer.y = pointer.ty;
+        }
+      }
+      // Also update subtle 3D parallax CSS variables for glass tech tiles
+      const nx = (e.clientX / window.innerWidth - 0.5) * 2;
+      const ny = (e.clientY / window.innerHeight - 0.5) * 2;
+      wrapper.style.setProperty("--pf-px", nx.toFixed(3));
+      wrapper.style.setProperty("--pf-py", ny.toFixed(3));
+    }
+
+    function handleLeave() {
+      pointer.active = false;
+    }
+
+    function handleVisibility() {
+      isTabActive = !document.hidden;
+      if (isTabActive) startLoop();
+      else stopLoop();
+    }
+
+    const themeObserver = new MutationObserver(() => {
+      isDark = document.documentElement.classList.contains("dark");
+      if (prefersReduced) renderFrame(0);
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ["class"],
+    });
+
+    const intersectionObserver = new IntersectionObserver(
+      (entries) => {
+        isVisible = Boolean(entries[0]?.isIntersecting);
+        if (isVisible) startLoop();
+        else stopLoop();
+      },
+      { threshold: 0.01 }
+    );
+    intersectionObserver.observe(wrapper);
+
+    const resizeObserver = new ResizeObserver(() => {
+      resize();
+      if (prefersReduced) renderFrame(0);
+    });
+    resizeObserver.observe(wrapper);
+
+    resize();
+    renderFrame(0);
+    if (!prefersReduced) startLoop();
+
+    if (hasHover && !prefersReduced) {
+      window.addEventListener("pointermove", handleMove, { passive: true });
+      document.addEventListener("pointerleave", handleLeave);
+    }
+    document.addEventListener("visibilitychange", handleVisibility);
+
     return () => {
+      stopLoop();
+      themeObserver.disconnect();
+      intersectionObserver.disconnect();
+      resizeObserver.disconnect();
       window.removeEventListener("pointermove", handleMove);
-      if (rafId !== null) window.cancelAnimationFrame(rafId);
+      document.removeEventListener("pointerleave", handleLeave);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 
   return (
     <div
-      ref={containerRef}
+      ref={wrapperRef}
       aria-hidden="true"
-      className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[760px] overflow-hidden select-none"
+      className="pointer-events-none absolute inset-x-0 top-0 z-0 h-[780px] overflow-hidden select-none"
       style={{
         WebkitMaskImage:
-          "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 58%, rgba(0,0,0,0) 100%)",
+          "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 62%, rgba(0,0,0,0) 100%)",
         maskImage:
-          "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.95) 58%, rgba(0,0,0,0) 100%)",
+          "linear-gradient(to bottom, rgba(0,0,0,1) 0%, rgba(0,0,0,0.96) 62%, rgba(0,0,0,0) 100%)",
       }}
     >
-      {/* Subtle Breathing Cosmic Nebula Washes */}
-      <div className="pf-aurora absolute -left-[12%] -top-[18%] h-[560px] w-[560px] rounded-full bg-[#0284c7]/12 blur-[120px] dark:bg-[#2db9fa]/14" />
+      {/* Layer 1: Atmospheric Emerald & Cyan Aurora Lighting */}
+      <div className="pf-aurora absolute -left-[12%] -top-[20%] h-[580px] w-[580px] rounded-full bg-[#0284c7]/12 blur-[130px] dark:bg-[#10b981]/14" />
       <div
-        className="pf-aurora absolute -right-[10%] top-[4%] h-[540px] w-[540px] rounded-full bg-[#0d9488]/12 blur-[130px] dark:bg-[#14d8c0]/15"
-        style={{ animationDelay: "3.5s" }}
+        className="pf-aurora absolute -right-[10%] top-[2%] h-[560px] w-[560px] rounded-full bg-[#0d9488]/12 blur-[135px] dark:bg-[#14d8c0]/15"
+        style={{ animationDelay: "3.2s" }}
       />
-      <div className="absolute left-1/2 top-[28%] h-[280px] w-[620px] -translate-x-1/2 rounded-full bg-[#0284c7]/6 blur-[100px] dark:bg-[#14d8c0]/8" />
+      <div
+        className="pf-aurora absolute left-[32%] -top-[14%] h-[420px] w-[540px] rounded-full bg-[#0284c7]/8 blur-[120px] dark:bg-[#2db9fa]/12"
+        style={{ animationDelay: "5.5s" }}
+      />
+      <div className="absolute left-1/2 top-[34%] h-[280px] w-[680px] -translate-x-1/2 rounded-full bg-[#0d9488]/5 blur-[110px] dark:bg-[#10b981]/8" />
 
-      {/* Tech Universe Constellation Graph + Orbital Rings */}
-      <svg
-        viewBox="0 0 1440 720"
-        fill="none"
-        preserveAspectRatio="xMidYMid slice"
-        className="pf-parallax-far absolute inset-0 h-full w-full opacity-80 dark:opacity-100"
-      >
-        <defs>
-          <linearGradient id="pf-orbit-grad-1" x1="0%" y1="100%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#0284c7" stopOpacity="0.06" />
-            <stop offset="45%" stopColor="#14d8c0" stopOpacity="0.48" />
-            <stop offset="100%" stopColor="#2db9fa" stopOpacity="0.06" />
-          </linearGradient>
-          <linearGradient id="pf-orbit-grad-2" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#2db9fa" stopOpacity="0.05" />
-            <stop offset="50%" stopColor="#2db9fa" stopOpacity="0.32" />
-            <stop offset="100%" stopColor="#14d8c0" stopOpacity="0.05" />
-          </linearGradient>
-          <linearGradient id="pf-orbit-grad-3" x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stopColor="#14d8c0" stopOpacity="0.03" />
-            <stop offset="50%" stopColor="#14d8c0" stopOpacity="0.2" />
-            <stop offset="100%" stopColor="#2db9fa" stopOpacity="0.03" />
-          </linearGradient>
-          <linearGradient id="pf-beam-glow-1" x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stopColor="#2db9fa" stopOpacity="0" />
-            <stop offset="55%" stopColor="#14d8c0" stopOpacity="0.95" />
-            <stop offset="100%" stopColor="#ffffff" stopOpacity="0.88" />
-          </linearGradient>
-          <linearGradient id="pf-beam-glow-2" x1="0%" y1="50%" x2="100%" y2="50%">
-            <stop offset="0%" stopColor="#14d8c0" stopOpacity="0" />
-            <stop offset="50%" stopColor="#2db9fa" stopOpacity="0.88" />
-            <stop offset="100%" stopColor="#14d8c0" stopOpacity="0.85" />
-          </linearGradient>
-          <filter id="pf-soft-glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3.5" result="blur" />
-            <feMerge>
-              <feMergeNode in="blur" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
+      {/* Layer 2: Ultra-Faint Architectural Engineering Dot Grid */}
+      <div
+        className="absolute inset-0 opacity-[0.18] dark:opacity-[0.22]"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle, rgba(20, 216, 192, 0.45) 1px, transparent 1px)",
+          backgroundSize: "34px 34px",
+          WebkitMaskImage:
+            "radial-gradient(ellipse 80% 72% at 50% 34%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 80%)",
+          maskImage:
+            "radial-gradient(ellipse 80% 72% at 50% 34%, rgba(0,0,0,0.9) 0%, rgba(0,0,0,0) 80%)",
+        }}
+      />
 
-        {/* Left & Right subtle tech-network constellation lines connecting project nodes */}
-        <g stroke="#14d8c0" strokeOpacity="0.16" strokeWidth="1" className="dark:opacity-100 opacity-50">
-          <path d="M90 110 L215 78 L185 205 L90 110 Z" />
-          <path d="M185 205 L145 365 L275 430 L185 205" />
-          <path d="M90 275 L185 205" />
-          <path d="M145 365 L65 440" />
+      {/* Layer 3: Live Interactive Neural Network & Flowing Bezier Energy Trails Canvas */}
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-          <path d="M1350 120 L1225 84 L1255 215 L1350 120 Z" />
-          <path d="M1255 215 L1295 375 L1170 435 L1255 215" />
-          <path d="M1360 290 L1255 215" />
-          <path d="M1295 375 L1380 445" />
-        </g>
-
-        {/* Crisp circular tech network vertex dots */}
-        <g fill="#2db9fa" fillOpacity="0.55">
-          <circle cx="90" cy="110" r="2.5" />
-          <circle cx="215" cy="78" r="3" />
-          <circle cx="185" cy="205" r="3.5" fill="#14d8c0" />
-          <circle cx="145" cy="365" r="2.5" />
-          <circle cx="275" cy="430" r="2" fill="#14d8c0" />
-          <circle cx="65" cy="440" r="2" />
-
-          <circle cx="1350" cy="120" r="2.5" />
-          <circle cx="1225" cy="84" r="3" />
-          <circle cx="1255" cy="215" r="3.5" fill="#14d8c0" />
-          <circle cx="1295" cy="375" r="2.5" />
-          <circle cx="1170" cy="435" r="2" fill="#14d8c0" />
-          <circle cx="1380" cy="445" r="2" />
-        </g>
-
-        {/* Primary tilted orbital ring sweeping across the universe */}
-        <g transform="rotate(-17 720 310)">
-          <ellipse
-            cx="720"
-            cy="310"
-            rx="620"
-            ry="188"
-            stroke="url(#pf-orbit-grad-1)"
-            strokeWidth="1.25"
-          />
-          <ellipse
-            cx="720"
-            cy="310"
-            rx="620"
-            ry="188"
-            stroke="url(#pf-beam-glow-1)"
-            strokeWidth="2.2"
-            strokeLinecap="round"
-            filter="url(#pf-soft-glow)"
-            className="pf-orbit-beam"
-          />
-        </g>
-
-        {/* Secondary counter-tilted dashed telemetry orbit */}
-        <g transform="rotate(14 720 340)">
-          <ellipse
-            cx="720"
-            cy="340"
-            rx="535"
-            ry="232"
-            stroke="url(#pf-orbit-grad-2)"
-            strokeWidth="1"
-            strokeDasharray="6 10"
-            opacity="0.72"
-          />
-          <ellipse
-            cx="720"
-            cy="340"
-            rx="535"
-            ry="232"
-            stroke="url(#pf-beam-glow-2)"
-            strokeWidth="1.9"
-            strokeLinecap="round"
-            filter="url(#pf-soft-glow)"
-            className="pf-orbit-beam-slow"
-          />
-        </g>
-
-        {/* Wide subtle outer horizon orbit */}
-        <g transform="rotate(-4 720 385)">
-          <ellipse
-            cx="720"
-            cy="385"
-            rx="730"
-            ry="280"
-            stroke="url(#pf-orbit-grad-3)"
-            strokeWidth="1"
-          />
-        </g>
-      </svg>
-
-      {/* Left Flank — 3D Glassmorphic Code, Hardware & Data Modules */}
+      {/* Layer 4: Floating 3D Glass Tech Modules — Left Flank */}
       <div className="pf-parallax-mid absolute inset-0">
-        {/* Primary Floating Code Badge </> */}
-        <div className="pf-tile-float-a absolute left-[3%] top-[22%] hidden md:flex lg:left-[6%] lg:top-[19%] h-20 w-20 lg:h-[96px] lg:w-[96px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
+        <div className="pf-tile-float-a absolute left-[3%] top-[22%] hidden md:flex lg:left-[5.5%] lg:top-[19%] h-20 w-20 lg:h-[94px] lg:w-[94px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
           <span className="font-mono text-2xl lg:text-[32px] font-bold tracking-tight text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_16px_rgba(20,216,192,0.75)]">
             &lt;/&gt;
           </span>
         </div>
 
-        {/* Small Upper-Left Hardware CPU Tile */}
-        <div className="pf-tile-sat-a absolute left-[13%] top-[8%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80">
+        <div className="pf-tile-sat-a absolute left-[13.5%] top-[8%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80">
           <Cpu className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_10px_rgba(45,185,250,0.6)]" />
         </div>
 
-        {/* Small Lower-Left Data / Systems Tile */}
         <div
-          className="pf-tile-sat-b absolute left-[10%] top-[51%] hidden lg:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-75"
+          className="pf-tile-sat-b absolute left-[10.5%] top-[52%] hidden lg:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-75"
           style={{ animationDelay: "1.4s" }}
         >
           <Database className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_8px_rgba(20,216,192,0.5)]" />
         </div>
       </div>
 
-      {/* Right Flank — 3D Glassmorphic Terminal, Open Source & Research Modules */}
+      {/* Layer 4: Floating 3D Glass Tech Modules — Right Flank */}
       <div className="pf-parallax-near absolute inset-0">
-        {/* Primary Floating Terminal Badge >_ */}
-        <div className="pf-tile-float-b absolute right-[3%] top-[24%] hidden md:flex lg:right-[6.5%] lg:top-[21%] h-20 w-20 lg:h-[94px] lg:w-[94px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
+        <div className="pf-tile-float-b absolute right-[3%] top-[24%] hidden md:flex lg:right-[6%] lg:top-[21%] h-20 w-20 lg:h-[92px] lg:w-[92px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
           <span className="font-mono text-2xl lg:text-[32px] font-bold tracking-tight text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_16px_rgba(45,185,250,0.75)]">
             &gt;_
           </span>
         </div>
 
-        {/* Small Upper-Right Collaboration / Git Tile */}
         <div
-          className="pf-tile-sat-b absolute right-[13%] top-[8.5%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80"
+          className="pf-tile-sat-b absolute right-[13.5%] top-[8.5%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80"
           style={{ animationDelay: "0.8s" }}
         >
           <GitBranch className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_10px_rgba(20,216,192,0.55)]" />
         </div>
 
-        {/* Small Lower-Right Research Lab Tile */}
         <div
           className="pf-tile-sat-a absolute right-[11%] top-[53%] hidden lg:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-75"
           style={{ animationDelay: "2.1s" }}
@@ -261,20 +599,6 @@ export function HeroAmbientBackdrop() {
           <FlaskConical className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_8px_rgba(45,185,250,0.5)]" />
         </div>
       </div>
-
-      {/* Crisp Cosmic Starfield Dots (pure circular star nodes — no 4-point Gemini sparkles) */}
-      {STAR_NODES.map((dot, idx) => (
-        <span
-          key={idx}
-          className={`pf-sparkle absolute rounded-full ${dot.size} ${dot.color} dark:shadow-[0_0_8px_rgba(20,216,192,0.65)]`}
-          style={{
-            top: dot.top,
-            left: dot.left,
-            right: dot.right,
-            animationDelay: dot.delay,
-          }}
-        />
-      ))}
     </div>
   );
 }
