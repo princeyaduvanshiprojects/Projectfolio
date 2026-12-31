@@ -7,10 +7,12 @@ import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
+import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { signUpAction } from "@/lib/actions/auth";
 
 export default function SignupPage() {
   const router = useRouter();
+  const { user, isInitialized } = useAuthSession();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -49,6 +51,17 @@ export default function SignupPage() {
       setSuccessMsg("Account created! Continuing to onboarding...");
       router.push("/onboarding");
     }
+  }
+
+  if (isInitialized && user) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border-main bg-bg-card/85 p-10 text-center shadow-xl shadow-black/20 backdrop-blur-sm">
+        <Loader2 className="h-5 w-5 animate-spin text-accent" />
+        <p className="text-sm font-medium text-text-main">
+          Opening your workspace...
+        </p>
+      </div>
+    );
   }
 
   return (

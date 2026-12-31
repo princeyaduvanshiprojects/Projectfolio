@@ -49,20 +49,28 @@ export function AuthSessionListener({
     const supabase = createClient();
     let active = true;
 
+    const syncSession = (session: Session | null, shouldRedirectAuthPage: boolean) => {
+      if (!active) return;
+      const userId = session?.user?.id ?? null;
+      if (lastUserIdRef.current === undefined) {
+        lastUserIdRef.current = userId;
+      }
+      setState({
+        user: session?.user ?? null,
+        session,
+        isInitialized: true,
+      });
+
+      if (shouldRedirectAuthPage && userId && AUTH_PAGES.has(pathnameRef.current)) {
+        router.replace("/dashboard");
+      }
+    };
+
     // Restore any existing persisted session on mount so expired tokens refresh immediately
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        if (!active) return;
-        const userId = session?.user?.id ?? null;
-        if (lastUserIdRef.current === undefined) {
-          lastUserIdRef.current = userId;
-        }
-        setState({
-          user: session?.user ?? null,
-          session,
-          isInitialized: true,
-        });
+        syncSession(session, true);
       })
       .catch(() => {
         if (!active) return;
@@ -85,6 +93,14 @@ export function AuthSessionListener({
 
       if (event === "INITIAL_SESSION") {
         lastUserIdRef.current = nextUserId;
+        if (nextUserId && AUTH_PAGES.has(pathnameRef.current)) {
+          router.replace("/dashboard");
+        }
+        return;
+      }
+
+      if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        lastUserIdRef.current = nextUserId;
         return;
       }
 
@@ -104,19 +120,57 @@ export function AuthSessionListener({
       }
     });
 
-    // Quietly refresh persisted session when user returns to this tab after being away
-    function handleVisibilityChange() {
-      if (document.visibilityState !== "visible") return;
-      supabase.auth.getSession().catch(() => {});
+    // Quietly refresh persisted session when user returns to this tab after being away,
+    // refocuses the window, or restores a tab from browser bfcache.
+    function refreshOnReturn() {
+      if (document.visibilityState === "hidden") return;
+      supabase.auth
+        .getSession()
+        .then(({ data: { session } }) => {
+          syncSession(session, false);
+        })
+        .catch(() => {});
     }
-    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    document.addEventListener("visibilitychange", refreshOnReturn);
+    window.addEventListener("focus", refreshOnReturn);
+    window.addEventListener("pageshow", refreshOnReturn);
 
     return () => {
       active = false;
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      document.removeEventListener("visibilitychange", refreshOnReturn);
+      window.removeEventListener("focus", refreshOnReturn);
+      window.removeEventListener("pageshow", refreshOnReturn);
       subscription.unsubscribe();
     };
   }, [router]);
+
+  // Re-verify live cookies whenever navigating client-side to /login or /signup
+  // so stale in-memory state after server-side sign-out never triggers a bad redirect.
+  React.useEffect(() => {
+    if (!isSupabaseConfigured() || !AUTH_PAGES.has(pathname)) return;
+    let active = true;
+    const supabase = createClient();
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => {
+        if (!active) return;
+        const userId = session?.user?.id ?? null;
+        lastUserIdRef.current = userId;
+        setState({
+          user: session?.user ?? null,
+          session,
+          isInitialized: true,
+        });
+        if (userId) {
+          router.replace("/dashboard");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pathname, router]);
 
   const contextValue = React.useMemo(() => state, [state]);
 

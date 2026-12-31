@@ -1,19 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies, headers } from "next/headers";
 import { getSupabaseEnv } from "./env";
-import { getAuthCookieOptions } from "./cookies";
+import {
+  buildBaseCookieOptions,
+  getAuthCookieOptions,
+  getHostnameFromHeaders,
+  isHttpsFromHeaders,
+} from "./cookies";
 
 export async function createClient() {
   const { url, anonKey } = getSupabaseEnv();
   const [cookieStore, headerStore] = await Promise.all([cookies(), headers()]);
-  const forwardedProto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim();
-  const isHttps = forwardedProto
-    ? forwardedProto === "https"
-    : process.env.NODE_ENV === "production";
-  const forwardedHost = headerStore.get("x-forwarded-host")?.split(",")[0]?.trim();
-  const hostname = (forwardedHost || headerStore.get("host") || "").split(":")[0]?.toLowerCase() || undefined;
+  const isHttps = isHttpsFromHeaders(headerStore);
+  const hostname = getHostnameFromHeaders(headerStore);
 
   return createServerClient(url, anonKey, {
+    cookieOptions: buildBaseCookieOptions(isHttps, hostname),
     cookies: {
       getAll() {
         return cookieStore.getAll();

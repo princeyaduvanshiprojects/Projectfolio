@@ -4,6 +4,8 @@ import type { EmailOtpType } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { getSiteUrl, getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 import {
+  applyAuthCookiesToResponse,
+  buildBaseCookieOptions,
   getAuthCookieOptions,
   getRequestHostname,
   isHttpsRequest,
@@ -29,9 +31,10 @@ function resolveOrigin(request: Request, fallbackOrigin: string): string {
   if (hostHeader && SAFE_HOST_PATTERN.test(hostHeader)) {
     const isLocal =
       hostHeader.startsWith("localhost") || hostHeader.startsWith("127.0.0.1");
-    const protocol = protoHeader === "http" || (isLocal && protoHeader !== "https")
-      ? "http"
-      : "https";
+    const protocol =
+      protoHeader === "http" || (isLocal && protoHeader !== "https")
+        ? "http"
+        : "https";
     return `${protocol}://${hostHeader}`;
   }
 
@@ -64,6 +67,7 @@ export async function GET(request: Request) {
   const { url, anonKey } = getSupabaseEnv();
 
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: buildBaseCookieOptions(isHttps, hostname),
     cookies: {
       getAll() {
         return cookieStore.getAll();
@@ -87,13 +91,9 @@ export async function GET(request: Request) {
 
   function redirectWithSession(destination: string) {
     const response = NextResponse.redirect(destination);
-    pendingCookies.forEach(({ name, value, options }) => {
-      response.cookies.set(
-        name,
-        value,
-        getAuthCookieOptions(options, isHttps, hostname)
-      );
-    });
+    if (pendingCookies.length > 0) {
+      applyAuthCookiesToResponse(response, pendingCookies, isHttps, hostname);
+    }
     return response;
   }
 
@@ -108,6 +108,7 @@ export async function GET(request: Request) {
           .maybeSingle();
 
         if (profile?.is_suspended) {
+          pendingCookies.length = 0;
           await supabase.auth.signOut();
           return redirectWithSession(`${redirectOrigin}/login?error=account_suspended`);
         }
@@ -126,6 +127,13 @@ export async function GET(request: Request) {
       const target = type === "recovery" ? "/reset-password" : next;
       return redirectWithSession(`${redirectOrigin}${target}`);
     }
+  }
+
+  // If the user already holds a valid session (e.g. hit back/refresh on an already-used
+  // callback URL), preserve their session and take them straight to their workspace.
+  const { data: existingUserData } = await supabase.auth.getUser();
+  if (existingUserData?.user) {
+    return redirectWithSession(`${redirectOrigin}${next}`);
   }
 
   return redirectWithSession(`${redirectOrigin}/login?error=auth_callback_failed`);

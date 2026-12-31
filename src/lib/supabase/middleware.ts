@@ -2,7 +2,8 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseEnv, isSupabaseConfigured } from "./env";
 import {
-  getAuthCookieOptions,
+  applyAuthCookiesToResponse,
+  buildBaseCookieOptions,
   getRequestHostname,
   hasSupabaseAuthCookie,
   isHttpsRequest,
@@ -12,6 +13,11 @@ const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/onboarding"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 function copyCookies(source: NextResponse, target: NextResponse) {
+  const rawHeaders = source.headers.getSetCookie();
+  if (rawHeaders.length > 0) {
+    rawHeaders.forEach((header) => target.headers.append("Set-Cookie", header));
+    return target;
+  }
   source.cookies.getAll().forEach((cookie) => {
     target.cookies.set(cookie);
   });
@@ -55,7 +61,7 @@ export async function updateSession(request: NextRequest) {
   const isAuthPage = AUTH_PAGES.some((page) => pathname === page);
   const hasAuthCookie = hasSupabaseAuthCookie(request.cookies.getAll());
 
-  // Fast path 1: No auth cookie at all — skip network round-trip completely
+  // Fast path 1: No auth session cookie at all — skip network round-trip completely
   if (!hasAuthCookie) {
     if (isProtected) {
       const loginUrl = request.nextUrl.clone();
@@ -74,22 +80,33 @@ export async function updateSession(request: NextRequest) {
   const isHttps = isHttpsRequest(request);
   const hostname = getRequestHostname(request);
   const { url, anonKey } = getSupabaseEnv();
+  const accumulatedSetCookies: Array<{
+    name: string;
+    value: string;
+    options?: Parameters<typeof applyAuthCookiesToResponse>[1][number]["options"];
+  }> = [];
+
   const supabase = createServerClient(url, anonKey, {
+    cookieOptions: buildBaseCookieOptions(isHttps, hostname),
     cookies: {
       getAll() {
         return request.cookies.getAll();
       },
       setAll(cookiesToSet) {
-        cookiesToSet.forEach(({ name, value }) =>
-          request.cookies.set(name, value)
-        );
+        cookiesToSet.forEach(({ name, value }) => {
+          if (value) {
+            request.cookies.set(name, value);
+          } else {
+            request.cookies.delete(name);
+          }
+        });
+        accumulatedSetCookies.push(...cookiesToSet);
         supabaseResponse = NextResponse.next({ request });
-        cookiesToSet.forEach(({ name, value, options }) =>
-          supabaseResponse.cookies.set(
-            name,
-            value,
-            getAuthCookieOptions(options, isHttps, hostname)
-          )
+        applyAuthCookiesToResponse(
+          supabaseResponse,
+          accumulatedSetCookies,
+          isHttps,
+          hostname
         );
       },
     },
