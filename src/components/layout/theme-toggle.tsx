@@ -104,6 +104,12 @@ export function ThemeToggle({ className }: { className?: string }) {
     setTheme(next);
   }
 
+  function handleToggle() {
+    const currentlyDark = document.documentElement.classList.contains("dark");
+    const next: "light" | "dark" = currentlyDark ? "light" : "dark";
+    applyTheme(next);
+  }
+
   if (!mounted) {
     return (
       <div
@@ -118,44 +124,34 @@ export function ThemeToggle({ className }: { className?: string }) {
 
   const activeTheme = resolvedTheme ?? theme ?? "dark";
   const isDark = activeTheme === "dark";
-  const nextTheme = isDark ? "light" : "dark";
   const label = isDark ? "Switch to light mode" : "Switch to dark mode";
 
   return (
     <button
       type="button"
-      onClick={() => applyTheme(nextTheme)}
+      onClick={handleToggle}
       aria-label={label}
       title={label}
       className={cn(
-        "group relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
+        "group inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
         isDark
           ? "border-white/14 bg-[#1c2333] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-amber-300/40 hover:bg-[#232c40]"
           : "border-[#f59e0b]/70 bg-[#fff5e4] shadow-[0_1px_6px_rgba(245,158,11,0.2)] hover:border-[#f59e0b] hover:bg-[#ffecd1]",
         className
       )}
     >
-      <span className="relative h-5 w-5">
+      {isDark ? (
         <MoonIcon
           gradId={`pf-moon-${uid}`}
-          className={cn(
-            "absolute inset-0 h-5 w-5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_0_5px_rgba(251,191,36,0.4)]",
-            isDark
-              ? "rotate-0 scale-100 opacity-100 group-hover:scale-110 group-hover:-rotate-6"
-              : "rotate-90 scale-50 opacity-0"
-          )}
+          className="h-5 w-5 drop-shadow-[0_0_5px_rgba(251,191,36,0.4)] transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6"
         />
+      ) : (
         <SunIcon
           raysId={`pf-sun-rays-${uid}`}
           coreId={`pf-sun-core-${uid}`}
-          className={cn(
-            "absolute inset-0 h-5 w-5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] drop-shadow-[0_0_4px_rgba(249,115,22,0.28)]",
-            !isDark
-              ? "rotate-0 scale-100 opacity-100 group-hover:scale-110 group-hover:rotate-12"
-              : "-rotate-90 scale-50 opacity-0"
-          )}
+          className="h-5 w-5 drop-shadow-[0_0_4px_rgba(249,115,22,0.28)] transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12"
         />
-      </span>
+      )}
     </button>
   );
 }
