@@ -1,7 +1,16 @@
 "use client";
 
 import * as React from "react";
-import { Cpu, Database, FlaskConical, GitBranch } from "lucide-react";
+import {
+  Bot,
+  BrainCircuit,
+  CircuitBoard,
+  Cpu,
+  Globe,
+  Smartphone,
+  Terminal,
+  Wifi,
+} from "lucide-react";
 
 interface Particle {
   x: number;
@@ -557,46 +566,109 @@ export function HeroAmbientBackdrop() {
       {/* Layer 3: Live Interactive Neural Network & Flowing Bezier Energy Trails Canvas */}
       <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
 
-      {/* Layer 4: Floating 3D Glass Tech Modules — Left Flank */}
+      {/* Layer 4: Animated Tech Projects Universe — Left Flank */}
       <div className="pf-parallax-mid absolute inset-0">
-        <div className="pf-tile-float-a absolute left-[3%] top-[22%] hidden md:flex lg:left-[5.5%] lg:top-[19%] h-20 w-20 lg:h-[94px] lg:w-[94px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
-          <span className="font-mono text-2xl lg:text-[32px] font-bold tracking-tight text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_16px_rgba(20,216,192,0.75)]">
-            &lt;/&gt;
+        {/* Mini Floating 3D Website Browser Card */}
+        <div className="pf-tile-float-a absolute left-[2.5%] top-[21%] hidden md:flex lg:left-[4.5%] lg:top-[18%] w-[108px] lg:w-[132px] flex-col gap-2 rounded-2xl p-2.5 pf-glass-tile opacity-92 dark:opacity-95">
+          <div className="flex items-center justify-between border-b border-border-subtle/40 pb-1.5">
+            <div className="flex items-center gap-1">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#2db9fa]/80" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#14d8c0]/80" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#10b981]/60" />
+            </div>
+            <Globe className="h-3 w-3 text-[#0d9488] dark:text-[#14d8c0]" />
+          </div>
+          <div className="space-y-1.5">
+            <div className="h-2 w-3/4 rounded-full bg-[#14d8c0]/35" />
+            <div className="h-1.5 w-full rounded-full bg-[#2db9fa]/20" />
+            <div className="grid grid-cols-2 gap-1 pt-0.5">
+              <div className="h-5 rounded-md border border-[#14d8c0]/25 bg-[#14d8c0]/10" />
+              <div className="h-5 rounded-md border border-[#2db9fa]/25 bg-[#2db9fa]/10" />
+            </div>
+          </div>
+          <span className="pt-0.5 font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0d9488] dark:text-[#14d8c0]/95">
+            Websites
           </span>
         </div>
 
-        <div className="pf-tile-sat-a absolute left-[13.5%] top-[8%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80">
-          <Cpu className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_10px_rgba(45,185,250,0.6)]" />
+        {/* Floating Robotics Glass Node */}
+        <div className="pf-tile-sat-a absolute left-[12.5%] top-[6.5%] hidden xl:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-85">
+          <Bot className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_12px_rgba(45,185,250,0.75)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#2db9fa]/90">
+            Robots
+          </span>
         </div>
 
+        {/* Floating Electronics / Chip Glass Node */}
         <div
-          className="pf-tile-sat-b absolute left-[10.5%] top-[52%] hidden lg:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-75"
+          className="pf-tile-sat-b absolute left-[8.5%] top-[49%] hidden lg:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-82"
           style={{ animationDelay: "1.4s" }}
         >
-          <Database className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_8px_rgba(20,216,192,0.5)]" />
+          <Cpu className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_12px_rgba(20,216,192,0.7)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0d9488] dark:text-[#14d8c0]/90">
+            Electronics
+          </span>
+        </div>
+
+        {/* Distant Outer IoT Signal Node (wide screens) */}
+        <div
+          className="pf-tile-sat-a absolute left-[1.8%] top-[60%] hidden 2xl:flex h-11 w-11 items-center justify-center rounded-xl pf-glass-tile opacity-65"
+          style={{ animationDelay: "2.3s" }}
+        >
+          <Wifi className="h-4 w-4 text-[#0284c7] dark:text-[#2db9fa]" />
         </div>
       </div>
 
-      {/* Layer 4: Floating 3D Glass Tech Modules — Right Flank */}
+      {/* Layer 4: Animated Tech Projects Universe — Right Flank */}
       <div className="pf-parallax-near absolute inset-0">
-        <div className="pf-tile-float-b absolute right-[3%] top-[24%] hidden md:flex lg:right-[6%] lg:top-[21%] h-20 w-20 lg:h-[92px] lg:w-[92px] items-center justify-center rounded-[22px] pf-glass-tile opacity-90 dark:opacity-95">
-          <span className="font-mono text-2xl lg:text-[32px] font-bold tracking-tight text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_16px_rgba(45,185,250,0.75)]">
-            &gt;_
+        {/* Mini Floating 3D Mobile App Card */}
+        <div className="pf-tile-float-b absolute right-[2.5%] top-[20%] hidden md:flex lg:right-[5%] lg:top-[17%] w-[78px] lg:w-[92px] flex-col gap-1.5 rounded-[20px] p-2.5 pf-glass-tile opacity-92 dark:opacity-95">
+          <div className="mx-auto h-1 w-7 rounded-full bg-[#2db9fa]/45" />
+          <div className="flex flex-1 flex-col gap-1.5 rounded-xl border border-[#2db9fa]/25 bg-[#080c15]/30 p-1.5 dark:bg-[#080c15]/50">
+            <div className="flex items-center justify-between">
+              <Smartphone className="h-3.5 w-3.5 text-[#0284c7] dark:text-[#2db9fa]" />
+              <span className="h-1.5 w-1.5 rounded-full bg-[#14d8c0]" />
+            </div>
+            <div className="h-1.5 w-full rounded-full bg-[#2db9fa]/35" />
+            <div className="h-1.5 w-2/3 rounded-full bg-[#14d8c0]/25" />
+            <div className="mt-0.5 grid grid-cols-2 gap-1">
+              <div className="h-4 rounded bg-[#14d8c0]/20" />
+              <div className="h-4 rounded bg-[#2db9fa]/20" />
+            </div>
+          </div>
+          <span className="text-center font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-[#0284c7] dark:text-[#2db9fa]/95">
+            Apps
           </span>
         </div>
 
+        {/* Floating AI / Neural Network Glass Node */}
         <div
-          className="pf-tile-sat-b absolute right-[13.5%] top-[8.5%] hidden xl:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-80"
+          className="pf-tile-sat-b absolute right-[13%] top-[6.5%] hidden xl:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-85"
           style={{ animationDelay: "0.8s" }}
         >
-          <GitBranch className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_10px_rgba(20,216,192,0.55)]" />
+          <BrainCircuit className="h-5 w-5 text-[#0d9488] dark:text-[#14d8c0] dark:drop-shadow-[0_0_12px_rgba(20,216,192,0.7)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0d9488] dark:text-[#14d8c0]/90">
+            AI / ML
+          </span>
         </div>
 
+        {/* Floating Hardware / CircuitBoard Glass Node */}
         <div
-          className="pf-tile-sat-a absolute right-[11%] top-[53%] hidden lg:flex h-12 w-12 items-center justify-center rounded-2xl pf-glass-tile opacity-75"
+          className="pf-tile-sat-a absolute right-[9%] top-[49%] hidden lg:flex flex-col items-center justify-center gap-1 rounded-2xl px-3 py-2.5 pf-glass-tile opacity-82"
           style={{ animationDelay: "2.1s" }}
         >
-          <FlaskConical className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_8px_rgba(45,185,250,0.5)]" />
+          <CircuitBoard className="h-5 w-5 text-[#0284c7] dark:text-[#2db9fa] dark:drop-shadow-[0_0_12px_rgba(45,185,250,0.65)]" />
+          <span className="font-mono text-[8.5px] font-semibold uppercase tracking-[0.12em] text-[#0284c7] dark:text-[#2db9fa]/90">
+            Hardware
+          </span>
+        </div>
+
+        {/* Distant Outer Code / Terminal Node (wide screens) */}
+        <div
+          className="pf-tile-sat-b absolute right-[2%] top-[60%] hidden 2xl:flex h-11 w-11 items-center justify-center rounded-xl pf-glass-tile opacity-65"
+          style={{ animationDelay: "1.7s" }}
+        >
+          <Terminal className="h-4 w-4 text-[#0d9488] dark:text-[#14d8c0]" />
         </div>
       </div>
     </div>
