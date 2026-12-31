@@ -15,20 +15,33 @@ const jetbrainsMono = JetBrains_Mono({
   display: "swap",
 });
 
+const SITE_URL = "https://projectfolio.store";
+const SITE_NAME = "ProjectFolio";
+const DEFAULT_TITLE = "ProjectFolio — Build. Showcase. Get Discovered.";
+const DEFAULT_DESCRIPTION =
+  "A dedicated project showcase, discovery, and contributor recognition platform for engineering and technology students.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
-    default: "ProjectFolio — Build. Showcase. Get Discovered.",
+    default: DEFAULT_TITLE,
     template: "%s | ProjectFolio",
   },
-  description:
-    "A dedicated project showcase, discovery, and contributor recognition platform for engineering and technology students.",
+  description: DEFAULT_DESCRIPTION,
+  alternates: {
+    canonical: "/",
+  },
   keywords: [
-    "student projects",
-    "engineering portfolio",
+    "ProjectFolio",
+    "project showcase",
+    "developer portfolio",
+    "technology projects",
+    "AI projects",
+    "open source showcase",
+    "hardware projects",
     "hackathon showcase",
     "contributor recognition",
-    "technology students",
-    "ProjectFolio",
+    "creator community",
   ],
   icons: {
     icon: [
@@ -40,10 +53,43 @@ export const metadata: Metadata = {
     shortcut: "/favicon.ico",
   },
   openGraph: {
-    title: "ProjectFolio — Build. Showcase. Get Discovered.",
-    description:
-      "Projects speak louder than profiles. Discover engineering student projects, credit contributors, and share structured technical feedback.",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    url: SITE_URL,
+    siteName: SITE_NAME,
     type: "website",
+    locale: "en_US",
+    images: [
+      {
+        url: "/icon-512.png",
+        width: 512,
+        height: 512,
+        alt: "ProjectFolio logo",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: ["/icon-512.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
+};
+
+const JSON_LD_WEBSITE = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  name: SITE_NAME,
+  url: SITE_URL,
+  description: DEFAULT_DESCRIPTION,
+  potentialAction: {
+    "@type": "SearchAction",
+    target: `${SITE_URL}/explore?q={search_term_string}`,
+    "query-input": "required name=search_term_string",
   },
 };
 
@@ -59,6 +105,12 @@ export default function RootLayout({
       className={`${plusJakartaSans.variable} ${jetbrainsMono.variable}`}
     >
       <body className="min-h-screen bg-bg-main text-text-main font-sans antialiased flex flex-col">
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify(JSON_LD_WEBSITE).replace(/</g, "\\u003c"),
+          }}
+        />
         <ThemeProvider
           attribute="class"
           storageKey="projectfolio-theme"
