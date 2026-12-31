@@ -72,8 +72,42 @@ export function ProjectForm({
   );
   const [previewMode, setPreviewMode] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+  const [submitState, setSubmitState] = React.useState<"idle" | "draft" | "publish" | "redirecting">("idle");
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
+  const errorRef = React.useRef<HTMLDivElement>(null);
+
+  const FIELD_LABELS: Record<string, string> = {
+    title: "Project title",
+    slug: "URL slug",
+    tagline: "Short tagline",
+    description: "Project overview",
+    cover_image_url: "Cover image URL",
+    github_url: "GitHub URL",
+    demo_url: "Live demo URL",
+    documentation_url: "Documentation URL",
+    video_url: "Video URL",
+    paper_url: "Research paper URL",
+    gallery_urls: "Reference images",
+  };
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function getFieldError(field: string): string | undefined {
+    return fieldErrors[field]?.[0];
+  }
+
+  function fieldErrClass(field: string): string {
+    return getFieldError(field) ? "border-error focus-visible:ring-error" : "";
+  }
 
   function toggleTech(id: string) {
     setSelectedTechIds((prev) =>
@@ -82,15 +116,42 @@ export function ProjectForm({
   }
 
   async function submitProject(isDraft: boolean) {
+    if (loading) return;
     setError(null);
+    setFieldErrors({});
     setSavedMsg(null);
+
+    // Instant client-side checks to avoid wasted server round-trips
+    const trimmedTitle = title.trim();
+    const trimmedTagline = tagline.trim();
+    const trimmedDescription = description.trim();
+    const localErrors: Record<string, string[]> = {};
+    if (trimmedTitle.length < 3) {
+      localErrors.title = ["Project title must be at least 3 characters."];
+    }
+    if (trimmedTagline.length < 10) {
+      localErrors.tagline = ["Write a short tagline (at least 10 characters)."];
+    }
+    if (trimmedDescription.length < 20) {
+      localErrors.description = ["Provide a clear project overview (at least 20 characters)."];
+    }
+    if (Object.keys(localErrors).length > 0) {
+      setFieldErrors(localErrors);
+      setError(Object.values(localErrors)[0][0]);
+      requestAnimationFrame(() => {
+        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+      return;
+    }
+
     setLoading(true);
+    setSubmitState(isDraft ? "draft" : "publish");
 
     const payload = {
-      title,
+      title: trimmedTitle,
       slug: slug ? slugify(slug) : undefined,
-      tagline,
-      description,
+      tagline: trimmedTagline,
+      description: trimmedDescription,
       problem_statement: problemStatement,
       solution,
       target_audience: targetAudience,
@@ -119,24 +180,29 @@ export function ProjectForm({
         ? await createProjectAction(payload)
         : await updateProjectAction(initialProject!.id, payload);
 
-    setLoading(false);
-
     if (!res.ok) {
+      setLoading(false);
+      setSubmitState("idle");
+      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
       setError(res.error || "Could not save project.");
+      requestAnimationFrame(() => {
+        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
 
     if (mode === "create" && res.data) {
-      if (isDraft) {
-        router.push(`/dashboard/projects/${res.data.id}/edit`);
-      } else {
-        router.push(`/projects/${res.data.slug}`);
-      }
-      router.refresh();
-    } else {
-      setSavedMsg(isDraft ? "Draft saved." : "Project published and updated.");
-      router.refresh();
+      setSubmitState("redirecting");
+      const target = isDraft
+        ? `/dashboard/projects/${res.data.id}/edit`
+        : `/projects/${res.data.slug}`;
+      router.push(target);
+      return;
     }
+
+    setLoading(false);
+    setSubmitState("idle");
+    setSavedMsg(isDraft ? "Draft saved." : "Project published and updated.");
   }
 
   if (previewMode) {
@@ -200,20 +266,38 @@ export function ProjectForm({
   return (
     <div className="space-y-6">
       {error && (
-        <div className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+        <div
+          ref={errorRef}
+          role="alert"
+          className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+        >
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{error}</span>
+          <div className="space-y-1">
+            <p>{error}</p>
+            {Object.keys(fieldErrors).length > 1 && (
+              <ul className="list-disc pl-4 text-xs space-y-0.5">
+                {Object.entries(fieldErrors).map(([field, messages]) =>
+                  messages?.[0] ? (
+                    <li key={field}>
+                      <strong className="font-medium">{FIELD_LABELS[field] || field}:</strong>{" "}
+                      {messages[0]}
+                    </li>
+                  ) : null
+                )}
+              </ul>
+            )}
+          </div>
         </div>
       )}
       {savedMsg && (
-        <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+        <div role="status" className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
           <CheckCircle2 className="h-4 w-4 shrink-0" />
           <span>{savedMsg}</span>
         </div>
       )}
 
       {/* Basic Details */}
-      <section className="rounded-xl border border-border-main bg-bg-card p-6 space-y-4">
+      <section className="rounded-xl border border-border-main bg-bg-card p-6 space-y-5">
         <div>
           <h2 className="text-base font-semibold text-text-main">Basic Details</h2>
           <p className="text-xs text-text-muted">GitHub repositories and live demos are completely optional.</p>
@@ -226,23 +310,32 @@ export function ProjectForm({
               id="proj-title"
               required
               value={title}
+              className={fieldErrClass("title")}
               onChange={(e) => {
                 setTitle(e.target.value);
-                if (mode === "create" && !slug) {
-                  // Keep slug auto-derived cleanly on submit
-                }
+                clearFieldError("title");
               }}
               placeholder="PulmoAI — Lung Opacity Classifier"
             />
+            {getFieldError("title") && (
+              <p className="mt-1 text-xs text-error">{getFieldError("title")}</p>
+            )}
           </div>
           <div>
             <Label htmlFor="proj-slug">URL slug (optional)</Label>
             <Input
               id="proj-slug"
               value={slug}
-              onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"))}
+              className={fieldErrClass("slug")}
+              onChange={(e) => {
+                setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                clearFieldError("slug");
+              }}
               placeholder={slugify(title) || "pulmo-ai-classifier"}
             />
+            {getFieldError("slug") && (
+              <p className="mt-1 text-xs text-error">{getFieldError("slug")}</p>
+            )}
           </div>
         </div>
 
@@ -252,9 +345,16 @@ export function ProjectForm({
             id="proj-tagline"
             required
             value={tagline}
-            onChange={(e) => setTagline(e.target.value)}
+            className={fieldErrClass("tagline")}
+            onChange={(e) => {
+              setTagline(e.target.value);
+              clearFieldError("tagline");
+            }}
             placeholder="Real-time Grad-CAM X-ray analysis built by biomedical & CS students."
           />
+          {getFieldError("tagline") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("tagline")}</p>
+          )}
         </div>
 
         <div>
@@ -264,9 +364,16 @@ export function ProjectForm({
             required
             rows={5}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            className={fieldErrClass("description")}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              clearFieldError("description");
+            }}
             placeholder="Describe what you built, why it matters, and the core outcomes..."
           />
+          {getFieldError("description") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("description")}</p>
+          )}
         </div>
 
         <div>
@@ -275,9 +382,37 @@ export function ProjectForm({
             bucket="project-media"
             userId={userId}
             value={coverImageUrl}
-            onChange={setCoverImageUrl}
+            onChange={(val) => {
+              setCoverImageUrl(val);
+              clearFieldError("cover_image_url");
+            }}
             label="Upload cover image (16:9 recommended)"
           />
+          {getFieldError("cover_image_url") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("cover_image_url")}</p>
+          )}
+        </div>
+
+        <div className="border-t border-border-subtle pt-5">
+          <MultiImageUpload
+            bucket="project-media"
+            userId={userId}
+            items={gallery}
+            onChange={(next) => {
+              setGallery(next);
+              clearFieldError("gallery_urls");
+            }}
+            coverImageUrl={coverImageUrl}
+            onSetCover={(url) => {
+              setCoverImageUrl(url);
+              clearFieldError("cover_image_url");
+            }}
+            maxImages={12}
+            projectTitle={title}
+          />
+          {getFieldError("gallery_urls") && (
+            <p className="mt-2 text-xs text-error">{getFieldError("gallery_urls")}</p>
+          )}
         </div>
       </section>
 
@@ -489,19 +624,6 @@ export function ProjectForm({
             />
           </div>
         </div>
-
-        <div className="border-t border-border-subtle pt-5">
-          <MultiImageUpload
-            bucket="project-media"
-            userId={userId}
-            items={gallery}
-            onChange={setGallery}
-            coverImageUrl={coverImageUrl}
-            onSetCover={(url) => setCoverImageUrl(url)}
-            maxImages={12}
-            projectTitle={title}
-          />
-        </div>
       </section>
 
       {/* Action Bar */}
@@ -512,14 +634,23 @@ export function ProjectForm({
         </Button>
         <div className="flex items-center gap-2.5">
           <Button variant="secondary" disabled={loading} onClick={() => submitProject(true)}>
-            <Save className="h-4 w-4" />
-            Save as Draft
-          </Button>
-          <Button disabled={loading} onClick={() => submitProject(false)}>
-            {loading ? (
+            {loading && submitState === "draft" ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                Saving...
+                Saving draft...
+              </>
+            ) : (
+              <>
+                <Save className="h-4 w-4" />
+                Save as Draft
+              </>
+            )}
+          </Button>
+          <Button disabled={loading} onClick={() => submitProject(false)}>
+            {loading && submitState !== "draft" ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                {submitState === "redirecting" ? "Opening project..." : "Publishing..."}
               </>
             ) : (
               <>

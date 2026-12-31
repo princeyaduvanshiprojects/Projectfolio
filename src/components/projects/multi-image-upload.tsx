@@ -18,6 +18,7 @@ import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE_BYTES } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn, sanitizeUrl } from "@/lib/utils";
+import { optimizeImageForUpload } from "@/lib/compress-image";
 
 export interface ReferenceImageItem {
   url: string;
@@ -112,41 +113,59 @@ export function MultiImageUpload({
     setProgress({ done: 0, total: queue.length });
 
     const supabase = createClient();
-    const uploaded: ReferenceImageItem[] = [];
+    const results: Array<ReferenceImageItem | null> = new Array(queue.length).fill(null);
     const existingUrls = new Set(items.map((item) => item.url));
+    let completed = 0;
+    let nextIndex = 0;
+    const concurrency = Math.min(3, queue.length);
 
-    try {
-      for (let i = 0; i < queue.length; i += 1) {
-        const file = queue[i];
-        const rawExt = file.name.split(".").pop()?.toLowerCase() || "";
+    async function worker() {
+      while (true) {
+        const i = nextIndex;
+        nextIndex += 1;
+        if (i >= queue.length) break;
+
+        const originalFile = queue[i];
+        const optimized = await optimizeImageForUpload(originalFile, {
+          maxDimension: 1920,
+          quality: 0.82,
+        });
+        const rawExt = optimized.name.split(".").pop()?.toLowerCase() || "";
         const ext = /^[a-z0-9]{2,4}$/.test(rawExt)
           ? rawExt
-          : MIME_EXT[file.type] || "png";
+          : MIME_EXT[optimized.type] || "webp";
         const path = `${userId}/${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
 
         const { error: upErr } = await supabase.storage
           .from(bucket)
-          .upload(path, file, { upsert: true, contentType: file.type });
+          .upload(path, optimized, { upsert: true, contentType: optimized.type });
 
         if (upErr) {
-          errors.push(`"${file.name}" failed: ${upErr.message}`);
+          errors.push(`"${originalFile.name}" failed: ${upErr.message}`);
         } else {
           const { data } = supabase.storage.from(bucket).getPublicUrl(path);
           if (data?.publicUrl && !existingUrls.has(data.publicUrl)) {
             existingUrls.add(data.publicUrl);
-            const fallbackLabel = file.name
+            const fallbackLabel = originalFile.name
               .replace(/\.[^.]+$/, "")
               .replace(/[-_]+/g, " ")
               .trim()
               .slice(0, 80);
-            uploaded.push({
+            results[i] = {
               url: data.publicUrl,
-              alt_text: fallbackLabel || `${projectTitle || "Project"} reference ${items.length + uploaded.length + 1}`,
-            });
+              alt_text:
+                fallbackLabel || `${projectTitle || "Project"} reference ${items.length + i + 1}`,
+            };
           }
         }
-        setProgress({ done: i + 1, total: queue.length });
+        completed += 1;
+        setProgress({ done: completed, total: queue.length });
       }
+    }
+
+    try {
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+      const uploaded = results.filter((item): item is ReferenceImageItem => Boolean(item));
 
       if (uploaded.length > 0) {
         onChange([...items, ...uploaded]);
@@ -287,11 +306,11 @@ export function MultiImageUpload({
                 : isDragging
                 ? "Drop images to upload"
                 : remaining > 0
-                ? "Drag & drop multiple images here"
+                ? "Add reference images from your gallery or drop files here"
                 : `Maximum ${maxImages} reference images reached`}
             </p>
             <p className="text-xs text-text-subtle">
-              JPEG, PNG, WebP, or GIF · up to 5 MB each · select multiple files at once
+              JPEG, PNG, WebP, or GIF · up to 5 MB each · select multiple photos at once
             </p>
           </div>
 
@@ -303,7 +322,7 @@ export function MultiImageUpload({
             onClick={() => inputRef.current?.click()}
           >
             <Upload className="h-3.5 w-3.5" />
-            {uploading ? "Uploading..." : "Select Images"}
+            {uploading ? "Uploading..." : "Add from Gallery"}
           </Button>
         </div>
       </div>

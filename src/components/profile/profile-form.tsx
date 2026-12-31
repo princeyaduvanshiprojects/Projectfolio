@@ -37,12 +37,51 @@ export function ProfileForm({ profile }: ProfileFormProps) {
   const [visibility, setVisibility] = React.useState<"public" | "private">(profile.visibility || "public");
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [saved, setSaved] = React.useState(false);
   const [confirmDelete, setConfirmDelete] = React.useState("");
+  const errorRef = React.useRef<HTMLDivElement>(null);
+
+  const FIELD_LABELS: Record<string, string> = {
+    full_name: "Full name",
+    username: "Username",
+    headline: "Professional headline",
+    bio: "Biography",
+    avatar_url: "Profile photograph URL",
+    education: "Qualification",
+    institution: "Institution",
+    specialization: "Specialization",
+    academic_year: "Academic year",
+    graduation_year: "Graduation year",
+    location: "Location",
+    skills: "Technical skills",
+    interests: "Interests",
+    github_url: "GitHub URL",
+    linkedin_url: "LinkedIn URL",
+    website_url: "Personal website URL",
+  };
+
+  function clearFieldError(field: string) {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  }
+
+  function getFieldError(field: string): string | undefined {
+    return fieldErrors[field]?.[0];
+  }
+
+  function fieldErrClass(field: string): string {
+    return getFieldError(field) ? "border-error focus-visible:ring-error" : "";
+  }
 
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setFieldErrors({});
     setSaved(false);
     setLoading(true);
     const res = await updateProfileAction({
@@ -66,7 +105,13 @@ export function ProfileForm({ profile }: ProfileFormProps) {
     });
     setLoading(false);
     if (!res.ok) {
+      if (res.fieldErrors) {
+        setFieldErrors(res.fieldErrors);
+      }
       setError(res.error || "Failed to update profile.");
+      requestAnimationFrame(() => {
+        errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       return;
     }
     setSaved(true);
@@ -90,13 +135,31 @@ export function ProfileForm({ profile }: ProfileFormProps) {
     <div className="space-y-8">
       <form onSubmit={handleSave} className="space-y-6 rounded-xl border border-border-main bg-bg-card p-6">
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error">
+          <div
+            ref={errorRef}
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+          >
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{error}</span>
+            <div className="space-y-1">
+              <p>{error}</p>
+              {Object.keys(fieldErrors).length > 1 && (
+                <ul className="list-disc pl-4 text-xs space-y-0.5">
+                  {Object.entries(fieldErrors).map(([field, messages]) =>
+                    messages?.[0] ? (
+                      <li key={field}>
+                        <strong className="font-medium">{FIELD_LABELS[field] || field}:</strong>{" "}
+                        {messages[0]}
+                      </li>
+                    ) : null
+                  )}
+                </ul>
+              )}
+            </div>
           </div>
         )}
         {saved && (
-          <div className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
+          <div role="status" className="flex items-center gap-2 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>Profile saved successfully.</span>
           </div>
@@ -109,17 +172,35 @@ export function ProfileForm({ profile }: ProfileFormProps) {
               bucket="avatars"
               userId={profile.id}
               value={avatarUrl}
-              onChange={setAvatarUrl}
+              onChange={(val) => {
+                setAvatarUrl(val);
+                clearFieldError("avatar_url");
+              }}
               label="Upload avatar"
               aspectClass="aspect-square"
             />
+            {getFieldError("avatar_url") && (
+              <p className="mt-1 text-xs text-error">{getFieldError("avatar_url")}</p>
+            )}
           </div>
 
           <div className="md:col-span-2 space-y-4">
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <Label htmlFor="prof-name">Full name</Label>
-                <Input id="prof-name" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
+                <Input
+                  id="prof-name"
+                  required
+                  value={fullName}
+                  className={fieldErrClass("full_name")}
+                  onChange={(e) => {
+                    setFullName(e.target.value);
+                    clearFieldError("full_name");
+                  }}
+                />
+                {getFieldError("full_name") && (
+                  <p className="mt-1 text-xs text-error">{getFieldError("full_name")}</p>
+                )}
               </div>
               <div>
                 <Label htmlFor="prof-username">Username</Label>
@@ -127,30 +208,61 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                   id="prof-username"
                   required
                   value={username}
-                  onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""))}
+                  className={fieldErrClass("username")}
+                  onChange={(e) => {
+                    setUsername(e.target.value.toLowerCase().replace(/[^a-z0-9_-]/g, ""));
+                    clearFieldError("username");
+                  }}
                 />
+                {getFieldError("username") && (
+                  <p className="mt-1 text-xs text-error">{getFieldError("username")}</p>
+                )}
               </div>
             </div>
 
             <div>
-              <Label htmlFor="prof-headline">Professional headline</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="prof-headline">Professional headline</Label>
+                <span className={`text-[11px] tabular-nums ${headline.length > 220 ? "text-error" : "text-text-subtle"}`}>
+                  {headline.length} / 220
+                </span>
+              </div>
               <Input
                 id="prof-headline"
                 value={headline}
-                onChange={(e) => setHeadline(e.target.value)}
+                className={fieldErrClass("headline")}
+                onChange={(e) => {
+                  setHeadline(e.target.value);
+                  clearFieldError("headline");
+                }}
                 placeholder="B.Tech CSE · Systems & AI Developer"
               />
+              {getFieldError("headline") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("headline")}</p>
+              )}
             </div>
 
             <div>
-              <Label htmlFor="prof-bio">Biography</Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor="prof-bio">Biography</Label>
+                <span className={`text-[11px] tabular-nums ${bio.length > 1500 ? "text-error" : "text-text-subtle"}`}>
+                  {bio.length} / 1500
+                </span>
+              </div>
               <Textarea
                 id="prof-bio"
                 rows={4}
                 value={bio}
-                onChange={(e) => setBio(e.target.value)}
+                className={fieldErrClass("bio")}
+                onChange={(e) => {
+                  setBio(e.target.value);
+                  clearFieldError("bio");
+                }}
                 placeholder="Tell fellow students what you're studying, building, and researching."
               />
+              {getFieldError("bio") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("bio")}</p>
+              )}
             </div>
           </div>
         </div>
@@ -160,26 +272,67 @@ export function ProfileForm({ profile }: ProfileFormProps) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="prof-edu">Qualification</Label>
-              <Select id="prof-edu" value={education} onChange={(e) => setEducation(e.target.value)}>
+              <Select
+                id="prof-edu"
+                value={education}
+                className={fieldErrClass("education")}
+                onChange={(e) => {
+                  setEducation(e.target.value);
+                  clearFieldError("education");
+                }}
+              >
                 {DEFAULT_ACADEMIC_PROGRAMS.map((p) => (
                   <option key={p} value={p}>
                     {p}
                   </option>
                 ))}
               </Select>
+              {getFieldError("education") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("education")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-inst">Institution</Label>
-              <Input id="prof-inst" required value={institution} onChange={(e) => setInstitution(e.target.value)} />
+              <Input
+                id="prof-inst"
+                required
+                value={institution}
+                className={fieldErrClass("institution")}
+                onChange={(e) => {
+                  setInstitution(e.target.value);
+                  clearFieldError("institution");
+                }}
+              />
+              {getFieldError("institution") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("institution")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-spec">Specialization / Branch</Label>
-              <Input id="prof-spec" value={specialization} onChange={(e) => setSpecialization(e.target.value)} />
+              <Input
+                id="prof-spec"
+                value={specialization}
+                className={fieldErrClass("specialization")}
+                onChange={(e) => {
+                  setSpecialization(e.target.value);
+                  clearFieldError("specialization");
+                }}
+              />
+              {getFieldError("specialization") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("specialization")}</p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="prof-yr">Academic year</Label>
-                <Select id="prof-yr" value={academicYear} onChange={(e) => setAcademicYear(e.target.value)}>
+                <Select
+                  id="prof-yr"
+                  value={academicYear}
+                  onChange={(e) => {
+                    setAcademicYear(e.target.value);
+                    clearFieldError("academic_year");
+                  }}
+                >
                   {ACADEMIC_YEARS.map((y) => (
                     <option key={y} value={y}>
                       {y}
@@ -195,8 +348,15 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                   min={1990}
                   max={2036}
                   value={graduationYear}
-                  onChange={(e) => setGraduationYear(e.target.value)}
+                  className={fieldErrClass("graduation_year")}
+                  onChange={(e) => {
+                    setGraduationYear(e.target.value);
+                    clearFieldError("graduation_year");
+                  }}
                 />
+                {getFieldError("graduation_year") && (
+                  <p className="mt-1 text-xs text-error">{getFieldError("graduation_year")}</p>
+                )}
               </div>
             </div>
           </div>
@@ -207,15 +367,51 @@ export function ProfileForm({ profile }: ProfileFormProps) {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>
               <Label htmlFor="prof-skills">Technical skills (comma separated)</Label>
-              <Input id="prof-skills" value={skillsText} onChange={(e) => setSkillsText(e.target.value)} placeholder="React, Python, PyTorch, Docker" />
+              <Input
+                id="prof-skills"
+                value={skillsText}
+                className={fieldErrClass("skills")}
+                onChange={(e) => {
+                  setSkillsText(e.target.value);
+                  clearFieldError("skills");
+                }}
+                placeholder="React, Python, PyTorch, Docker"
+              />
+              {getFieldError("skills") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("skills")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-interests">Interests (comma separated)</Label>
-              <Input id="prof-interests" value={interestsText} onChange={(e) => setInterestsText(e.target.value)} placeholder="Edge AI, Distributed Systems" />
+              <Input
+                id="prof-interests"
+                value={interestsText}
+                className={fieldErrClass("interests")}
+                onChange={(e) => {
+                  setInterestsText(e.target.value);
+                  clearFieldError("interests");
+                }}
+                placeholder="Edge AI, Distributed Systems"
+              />
+              {getFieldError("interests") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("interests")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-location">Location</Label>
-              <Input id="prof-location" value={location} onChange={(e) => setLocation(e.target.value)} placeholder="City, Country" />
+              <Input
+                id="prof-location"
+                value={location}
+                className={fieldErrClass("location")}
+                onChange={(e) => {
+                  setLocation(e.target.value);
+                  clearFieldError("location");
+                }}
+                placeholder="City, Country"
+              />
+              {getFieldError("location") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("location")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-vis">Profile visibility</Label>
@@ -230,16 +426,55 @@ export function ProfileForm({ profile }: ProfileFormProps) {
             </div>
             <div>
               <Label htmlFor="prof-gh">GitHub URL</Label>
-              <Input id="prof-gh" type="url" value={githubUrl} onChange={(e) => setGithubUrl(e.target.value)} placeholder="https://github.com/username" />
+              <Input
+                id="prof-gh"
+                type="url"
+                value={githubUrl}
+                className={fieldErrClass("github_url")}
+                onChange={(e) => {
+                  setGithubUrl(e.target.value);
+                  clearFieldError("github_url");
+                }}
+                placeholder="https://github.com/username"
+              />
+              {getFieldError("github_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("github_url")}</p>
+              )}
             </div>
             <div>
               <Label htmlFor="prof-li">LinkedIn URL</Label>
-              <Input id="prof-li" type="url" value={linkedinUrl} onChange={(e) => setLinkedinUrl(e.target.value)} placeholder="https://linkedin.com/in/username" />
+              <Input
+                id="prof-li"
+                type="url"
+                value={linkedinUrl}
+                className={fieldErrClass("linkedin_url")}
+                onChange={(e) => {
+                  setLinkedinUrl(e.target.value);
+                  clearFieldError("linkedin_url");
+                }}
+                placeholder="https://linkedin.com/in/username"
+              />
+              {getFieldError("linkedin_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("linkedin_url")}</p>
+              )}
             </div>
           </div>
           <div>
             <Label htmlFor="prof-web">Personal website</Label>
-            <Input id="prof-web" type="url" value={websiteUrl} onChange={(e) => setWebsiteUrl(e.target.value)} placeholder="https://yourdomain.dev" />
+            <Input
+              id="prof-web"
+              type="url"
+              value={websiteUrl}
+              className={fieldErrClass("website_url")}
+              onChange={(e) => {
+                setWebsiteUrl(e.target.value);
+                clearFieldError("website_url");
+              }}
+              placeholder="https://yourdomain.dev"
+            />
+            {getFieldError("website_url") && (
+              <p className="mt-1 text-xs text-error">{getFieldError("website_url")}</p>
+            )}
           </div>
         </div>
 

@@ -352,10 +352,12 @@ export async function updateProfileAction(rawInput: unknown): Promise<ActionResu
   }
   const parsed = profileUpdateSchema.safeParse(rawInput);
   if (!parsed.success) {
+    const fieldErrors = parsed.error.flatten().fieldErrors;
+    const firstIssue = parsed.error.issues[0];
     return {
       ok: false,
-      error: "Please fix the highlighted fields.",
-      fieldErrors: parsed.error.flatten().fieldErrors,
+      error: firstIssue?.message || "Please review the fields marked below.",
+      fieldErrors,
     };
   }
 

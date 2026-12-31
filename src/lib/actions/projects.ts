@@ -9,52 +9,95 @@ import { projectSchema } from "@/lib/validation";
 import { sanitizeUrl, slugify } from "@/lib/utils";
 import type { ActionResult } from "./auth";
 
-async function generateUniqueSlug(baseTitle: string, excludeId?: string) {
-  const supabase = await createClient();
+async function generateUniqueSlug(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  baseTitle: string,
+  excludeId?: string
+) {
   const base = slugify(baseTitle).slice(0, 80) || "student-project";
-  let candidate = base;
-  let counter = 1;
+  let query = supabase
+    .from("projects")
+    .select("slug")
+    .like("slug", `${base}%`)
+    .limit(200);
+  if (excludeId) query = query.neq("id", excludeId);
 
-  while (true) {
-    let query = supabase.from("projects").select("id").eq("slug", candidate);
-    if (excludeId) query = query.neq("id", excludeId);
-    const { data } = await query.maybeSingle();
-    if (!data) return candidate;
+  const { data } = await query;
+  const taken = new Set((data || []).map((row) => row.slug));
+  if (!taken.has(base)) return base;
+
+  let counter = 2;
+  while (taken.has(`${base}-${counter}`)) {
     counter += 1;
-    candidate = `${base}-${counter}`;
   }
+  return `${base}-${counter}`;
 }
 
-async function resolveCustomTechnologies(customTechRaw?: string): Promise<string[]> {
+async function resolveCustomTechnologies(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  customTechRaw?: string
+): Promise<string[]> {
   if (!customTechRaw || !customTechRaw.trim()) return [];
-  const supabase = await createClient();
-  const names = customTechRaw
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 1 && s.length <= 40)
-    .slice(0, 10);
 
-  const ids: string[] = [];
-  for (const name of names) {
+  const uniqueBySlug = new Map<string, string>();
+  for (const rawName of customTechRaw.split(",")) {
+    const name = rawName.trim();
+    if (name.length < 1 || name.length > 40) continue;
     const slug = slugify(name);
-    if (!slug) continue;
-    const { data: existing } = await supabase
+    if (!slug || uniqueBySlug.has(slug)) continue;
+    uniqueBySlug.set(slug, name);
+    if (uniqueBySlug.size >= 10) break;
+  }
+
+  const slugs = Array.from(uniqueBySlug.keys());
+  if (slugs.length === 0) return [];
+
+  const { data: existingRows } = await supabase
+    .from("technologies")
+    .select("id, slug")
+    .in("slug", slugs);
+
+  const existingBySlug = new Map<string, string>();
+  for (const row of existingRows || []) {
+    existingBySlug.set(row.slug, row.id);
+  }
+
+  const missing = slugs
+    .filter((slug) => !existingBySlug.has(slug))
+    .map((slug) => ({
+      name: uniqueBySlug.get(slug)!,
+      slug,
+      category: "Other",
+    }));
+
+  if (missing.length > 0) {
+    const { data: insertedRows } = await supabase
       .from("technologies")
-      .select("id")
-      .eq("slug", slug)
-      .maybeSingle();
-    if (existing) {
-      ids.push(existing.id);
-    } else {
-      const { data: inserted } = await supabase
+      .upsert(missing, { onConflict: "slug", ignoreDuplicates: true })
+      .select("id, slug");
+
+    for (const row of insertedRows || []) {
+      existingBySlug.set(row.slug, row.id);
+    }
+
+    // If any concurrent insert skipped via ignoreDuplicates, fetch remaining once
+    const stillMissing = missing
+      .map((m) => m.slug)
+      .filter((slug) => !existingBySlug.has(slug));
+    if (stillMissing.length > 0) {
+      const { data: refetched } = await supabase
         .from("technologies")
-        .insert({ name, slug, category: "Other" })
-        .select("id")
-        .single();
-      if (inserted) ids.push(inserted.id);
+        .select("id, slug")
+        .in("slug", stillMissing);
+      for (const row of refetched || []) {
+        existingBySlug.set(row.slug, row.id);
+      }
     }
   }
-  return ids;
+
+  return slugs
+    .map((slug) => existingBySlug.get(slug))
+    .filter((id): id is string => Boolean(id));
 }
 
 export async function createProjectAction(
@@ -66,9 +109,10 @@ export async function createProjectAction(
 
   const parsed = projectSchema.safeParse(rawInput);
   if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
     return {
       ok: false,
-      error: "Please fix the highlighted fields.",
+      error: firstIssue?.message || "Please review the fields marked below.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -79,7 +123,10 @@ export async function createProjectAction(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Please log in to publish a project." };
 
-  const slug = await generateUniqueSlug(parsed.data.slug || parsed.data.title);
+  const [slug, customTechIds] = await Promise.all([
+    generateUniqueSlug(supabase, parsed.data.slug || parsed.data.title),
+    resolveCustomTechnologies(supabase, parsed.data.custom_technologies),
+  ]);
   const now = new Date().toISOString();
 
   const { data: project, error } = await supabase
@@ -117,18 +164,7 @@ export async function createProjectAction(
     return { ok: false, error: error?.message || "Failed to create project." };
   }
 
-  const customTechIds = await resolveCustomTechnologies(parsed.data.custom_technologies);
   const allTechIds = Array.from(new Set([...parsed.data.technology_ids, ...customTechIds]));
-
-  if (allTechIds.length > 0) {
-    await supabase.from("project_technologies").insert(
-      allTechIds.map((technology_id) => ({
-        project_id: project.id,
-        technology_id,
-      }))
-    );
-  }
-
   const safeGallery = parsed.data.gallery_urls
     .map((item) => ({
       url: sanitizeUrl(item.url),
@@ -137,29 +173,65 @@ export async function createProjectAction(
     .filter((item): item is { url: string; alt_text: string } => Boolean(item.url))
     .filter((item, idx, arr) => arr.findIndex((other) => other.url === item.url) === idx);
 
-  if (safeGallery.length > 0) {
-    const { error: mediaError } = await supabase.from("project_media").insert(
-      safeGallery.map((item, idx) => ({
-        project_id: project.id,
-        media_url: item.url,
-        media_type: "image",
-        alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
-        display_order: idx,
-      }))
+  const relationWrites: PromiseLike<unknown>[] = [];
+
+  if (allTechIds.length > 0) {
+    relationWrites.push(
+      supabase
+        .from("project_technologies")
+        .insert(
+          allTechIds.map((technology_id) => ({
+            project_id: project.id,
+            technology_id,
+          }))
+        )
+        .then(({ error: techError }) => {
+          if (techError) {
+            console.error("[createProjectAction] project_technologies insert failed", {
+              projectId: project.id,
+              code: techError.code,
+              message: techError.message,
+            });
+          }
+        })
     );
-    if (mediaError) {
-      console.error("[createProjectAction] project_media insert failed", {
-        projectId: project.id,
-        code: mediaError.code,
-        message: mediaError.message,
-      });
-    }
   }
 
-  revalidatePath("/");
+  if (safeGallery.length > 0) {
+    relationWrites.push(
+      supabase
+        .from("project_media")
+        .insert(
+          safeGallery.map((item, idx) => ({
+            project_id: project.id,
+            media_url: item.url,
+            media_type: "image",
+            alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
+            display_order: idx,
+          }))
+        )
+        .then(({ error: mediaError }) => {
+          if (mediaError) {
+            console.error("[createProjectAction] project_media insert failed", {
+              projectId: project.id,
+              code: mediaError.code,
+              message: mediaError.message,
+            });
+          }
+        })
+    );
+  }
+
+  if (relationWrites.length > 0) {
+    await Promise.all(relationWrites);
+  }
+
   revalidatePath("/explore");
   revalidatePath("/trending");
-  revalidatePath("/dashboard", "layout");
+  revalidatePath("/dashboard/projects");
+  if (!parsed.data.is_draft && parsed.data.visibility === "public") {
+    revalidatePath("/");
+  }
   return { ok: true, data: project };
 }
 
@@ -173,9 +245,10 @@ export async function updateProjectAction(
 
   const parsed = projectSchema.safeParse(rawInput);
   if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
     return {
       ok: false,
-      error: "Please fix the highlighted fields.",
+      error: firstIssue?.message || "Please review the fields marked below.",
       fieldErrors: parsed.error.flatten().fieldErrors,
     };
   }
@@ -186,11 +259,14 @@ export async function updateProjectAction(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Unauthorized." };
 
-  const { data: existing } = await supabase
-    .from("projects")
-    .select("id, owner_id, slug, published_at")
-    .eq("id", projectId)
-    .maybeSingle();
+  const [{ data: existing }, customTechIds] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("id, owner_id, slug, published_at")
+      .eq("id", projectId)
+      .maybeSingle(),
+    resolveCustomTechnologies(supabase, parsed.data.custom_technologies),
+  ]);
 
   if (!existing || existing.owner_id !== user.id) {
     return { ok: false, error: "You do not have permission to edit this project." };
@@ -198,53 +274,10 @@ export async function updateProjectAction(
 
   const slug =
     parsed.data.slug && parsed.data.slug !== existing.slug
-      ? await generateUniqueSlug(parsed.data.slug, projectId)
+      ? await generateUniqueSlug(supabase, parsed.data.slug, projectId)
       : existing.slug;
 
-  const { error } = await supabase
-    .from("projects")
-    .update({
-      slug,
-      title: parsed.data.title,
-      tagline: parsed.data.tagline,
-      description: parsed.data.description,
-      problem_statement: parsed.data.problem_statement || null,
-      solution: parsed.data.solution || null,
-      target_audience: parsed.data.target_audience || null,
-      how_it_works: parsed.data.how_it_works || null,
-      features: parsed.data.features || null,
-      achievements: parsed.data.achievements || null,
-      academic_context: parsed.data.academic_context || null,
-      category_id: parsed.data.category_id || null,
-      project_type: parsed.data.project_type,
-      status: parsed.data.status,
-      visibility: parsed.data.visibility,
-      is_draft: parsed.data.is_draft,
-      cover_image_url: sanitizeUrl(parsed.data.cover_image_url),
-      github_url: sanitizeUrl(parsed.data.github_url),
-      demo_url: sanitizeUrl(parsed.data.demo_url),
-      documentation_url: sanitizeUrl(parsed.data.documentation_url),
-      video_url: sanitizeUrl(parsed.data.video_url),
-      paper_url: sanitizeUrl(parsed.data.paper_url),
-      published_at: parsed.data.is_draft ? existing.published_at : existing.published_at || new Date().toISOString(),
-    })
-    .eq("id", projectId);
-
-  if (error) return { ok: false, error: error.message };
-
-  const customTechIds = await resolveCustomTechnologies(parsed.data.custom_technologies);
   const allTechIds = Array.from(new Set([...parsed.data.technology_ids, ...customTechIds]));
-
-  await supabase.from("project_technologies").delete().eq("project_id", projectId);
-  if (allTechIds.length > 0) {
-    await supabase.from("project_technologies").insert(
-      allTechIds.map((technology_id) => ({
-        project_id: projectId,
-        technology_id,
-      }))
-    );
-  }
-
   const safeGallery = parsed.data.gallery_urls
     .map((item) => ({
       url: sanitizeUrl(item.url),
@@ -253,45 +286,100 @@ export async function updateProjectAction(
     .filter((item): item is { url: string; alt_text: string } => Boolean(item.url))
     .filter((item, idx, arr) => arr.findIndex((other) => other.url === item.url) === idx);
 
-  const { error: deleteMediaError } = await supabase
-    .from("project_media")
-    .delete()
-    .eq("project_id", projectId);
-
-  if (deleteMediaError) {
-    console.error("[updateProjectAction] project_media delete failed", {
-      projectId,
-      code: deleteMediaError.code,
-      message: deleteMediaError.message,
-    });
-    return { ok: false, error: "Project saved, but updating reference images failed." };
-  }
-
-  if (safeGallery.length > 0) {
-    const { error: mediaError } = await supabase.from("project_media").insert(
-      safeGallery.map((item, idx) => ({
-        project_id: projectId,
-        media_url: item.url,
-        media_type: "image",
-        alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
-        display_order: idx,
-      }))
-    );
-    if (mediaError) {
-      console.error("[updateProjectAction] project_media insert failed", {
-        projectId,
-        code: mediaError.code,
-        message: mediaError.message,
-      });
-      return { ok: false, error: "Project saved, but some reference images could not be saved." };
+  const replaceTechnologies = async () => {
+    await supabase.from("project_technologies").delete().eq("project_id", projectId);
+    if (allTechIds.length > 0) {
+      await supabase.from("project_technologies").insert(
+        allTechIds.map((technology_id) => ({
+          project_id: projectId,
+          technology_id,
+        }))
+      );
     }
-  }
+  };
 
-  revalidatePath("/");
+  const replaceMedia = async (): Promise<string | null> => {
+    const { error: deleteMediaError } = await supabase
+      .from("project_media")
+      .delete()
+      .eq("project_id", projectId);
+
+    if (deleteMediaError) {
+      console.error("[updateProjectAction] project_media delete failed", {
+        projectId,
+        code: deleteMediaError.code,
+        message: deleteMediaError.message,
+      });
+      return "Project saved, but updating reference images failed.";
+    }
+
+    if (safeGallery.length > 0) {
+      const { error: mediaError } = await supabase.from("project_media").insert(
+        safeGallery.map((item, idx) => ({
+          project_id: projectId,
+          media_url: item.url,
+          media_type: "image",
+          alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
+          display_order: idx,
+        }))
+      );
+      if (mediaError) {
+        console.error("[updateProjectAction] project_media insert failed", {
+          projectId,
+          code: mediaError.code,
+          message: mediaError.message,
+        });
+        return "Project saved, but some reference images could not be saved.";
+      }
+    }
+    return null;
+  };
+
+  const [updateRes, , mediaWarning] = await Promise.all([
+    supabase
+      .from("projects")
+      .update({
+        slug,
+        title: parsed.data.title,
+        tagline: parsed.data.tagline,
+        description: parsed.data.description,
+        problem_statement: parsed.data.problem_statement || null,
+        solution: parsed.data.solution || null,
+        target_audience: parsed.data.target_audience || null,
+        how_it_works: parsed.data.how_it_works || null,
+        features: parsed.data.features || null,
+        achievements: parsed.data.achievements || null,
+        academic_context: parsed.data.academic_context || null,
+        category_id: parsed.data.category_id || null,
+        project_type: parsed.data.project_type,
+        status: parsed.data.status,
+        visibility: parsed.data.visibility,
+        is_draft: parsed.data.is_draft,
+        cover_image_url: sanitizeUrl(parsed.data.cover_image_url),
+        github_url: sanitizeUrl(parsed.data.github_url),
+        demo_url: sanitizeUrl(parsed.data.demo_url),
+        documentation_url: sanitizeUrl(parsed.data.documentation_url),
+        video_url: sanitizeUrl(parsed.data.video_url),
+        paper_url: sanitizeUrl(parsed.data.paper_url),
+        published_at: parsed.data.is_draft
+          ? existing.published_at
+          : existing.published_at || new Date().toISOString(),
+      })
+      .eq("id", projectId),
+    replaceTechnologies(),
+    replaceMedia(),
+  ]);
+
+  if (updateRes.error) return { ok: false, error: updateRes.error.message };
+  if (mediaWarning) return { ok: false, error: mediaWarning };
+
   revalidatePath("/explore");
   revalidatePath("/trending");
   revalidatePath(`/projects/${slug}`);
-  revalidatePath("/dashboard", "layout");
+  revalidatePath("/dashboard/projects");
+  if (!parsed.data.is_draft && parsed.data.visibility === "public") {
+    revalidatePath("/");
+  }
   return { ok: true, data: { id: projectId, slug } };
 }
 

@@ -7,6 +7,7 @@ import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE_BYTES } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { cn, sanitizeUrl } from "@/lib/utils";
+import { optimizeImageForUpload } from "@/lib/compress-image";
 
 interface ImageUploadProps {
   bucket: "avatars" | "project-media";
@@ -49,12 +50,15 @@ export function ImageUpload({
 
     setUploading(true);
     try {
+      const optimized = await optimizeImageForUpload(file, {
+        maxDimension: bucket === "avatars" ? 640 : 1920,
+      });
       const supabase = createClient();
-      const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+      const ext = optimized.name.split(".").pop()?.toLowerCase() || "webp";
       const fileName = `${userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
       const { error: upErr } = await supabase.storage
         .from(bucket)
-        .upload(fileName, file, { upsert: true, contentType: file.type });
+        .upload(fileName, optimized, { upsert: true, contentType: optimized.type });
 
       if (upErr) {
         setError(upErr.message);
