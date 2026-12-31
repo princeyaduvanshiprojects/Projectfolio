@@ -136,7 +136,30 @@ export const projectSchema = z.object({
   paper_url: optionalUrlSchema,
   technology_ids: z.array(z.string().uuid()).max(20).default([]),
   custom_technologies: z.string().trim().max(300).optional().or(z.literal("")),
-  gallery_urls: z.array(z.object({ url: z.string().url(), alt_text: z.string().max(200).optional() })).max(8).default([]),
+  gallery_urls: z
+    .array(
+      z.object({
+        url: z
+          .string()
+          .trim()
+          .refine(
+            (val) => {
+              if (!val) return false;
+              if (val.startsWith("/")) return true;
+              try {
+                const u = new URL(val);
+                return u.protocol === "https:" || u.protocol === "http:";
+              } catch {
+                return false;
+              }
+            },
+            { message: "Each reference image must be a valid http(s) URL" }
+          ),
+        alt_text: z.string().trim().max(200).optional(),
+      })
+    )
+    .max(12, "You can attach up to 12 reference images per project")
+    .default([]),
 });
 
 export const contributorInviteSchema = z.object({

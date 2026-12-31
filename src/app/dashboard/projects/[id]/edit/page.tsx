@@ -46,9 +46,13 @@ export default async function EditProjectPage({
   }
 
   const pt = (raw.project_technologies as Array<{ technology: Technology }> | undefined) || [];
+  const sortedMedia = [...((raw.media as Project["media"]) || [])].sort(
+    (a, b) => (a.display_order ?? 0) - (b.display_order ?? 0)
+  );
   const project: Project = {
     ...(raw as unknown as Project),
     technologies: pt.map((x) => x.technology).filter(Boolean),
+    media: sortedMedia,
   };
 
   return (

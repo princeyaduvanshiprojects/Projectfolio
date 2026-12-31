@@ -18,6 +18,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { Badge, statusBadgeVariant } from "@/components/ui/badge";
 import { ProjectCard } from "@/components/projects/project-card";
 import { ProjectActions } from "@/components/projects/project-actions";
+import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ReviewSection } from "@/components/projects/review-section";
 import { CommentSection } from "@/components/projects/comment-section";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
@@ -218,33 +219,10 @@ export default async function ProjectDetailPage({
                 )}
 
               {project.media && project.media.length > 0 && (
-                <section className="space-y-3">
-                  <h2 className="text-lg font-semibold text-text-main">Project Gallery</h2>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    {project.media.map((m) => (
-                      <div
-                        key={m.id}
-                        className="overflow-hidden rounded-xl border border-border-main bg-bg-secondary"
-                      >
-                        {m.media_type === "video" ? (
-                          <video
-                            src={m.media_url}
-                            controls
-                            preload="metadata"
-                            className="h-56 w-full bg-black object-cover"
-                          />
-                        ) : (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={m.media_url}
-                            alt={m.alt_text || project.title}
-                            className="h-56 w-full object-cover"
-                          />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </section>
+                <ProjectGallery
+                  media={project.media}
+                  projectTitle={project.title}
+                />
               )}
             </div>
 

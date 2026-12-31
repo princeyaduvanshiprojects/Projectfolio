@@ -2,10 +2,11 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Eye, Loader2, Plus, Save, Send, Trash2 } from "lucide-react";
+import { AlertCircle, CheckCircle2, Eye, Loader2, Save, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
 import { ImageUpload } from "./image-upload";
+import { MultiImageUpload, type ReferenceImageItem } from "./multi-image-upload";
 import { VideoUpload } from "./video-upload";
 import {
   PROJECT_STATUSES,
@@ -61,13 +62,14 @@ export function ProjectForm({
     initialProject?.technologies?.map((t) => t.id) || []
   );
   const [customTechs, setCustomTechs] = React.useState("");
-  const [gallery, setGallery] = React.useState<Array<{ url: string; alt_text: string }>>(
-    initialProject?.media?.map((m) => ({
-      url: m.media_url,
-      alt_text: m.alt_text || "",
-    })) || []
+  const [gallery, setGallery] = React.useState<ReferenceImageItem[]>(
+    [...(initialProject?.media || [])]
+      .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+      .map((m) => ({
+        url: m.media_url,
+        alt_text: m.alt_text || "",
+      }))
   );
-  const [newGalleryUrl, setNewGalleryUrl] = React.useState("");
   const [previewMode, setPreviewMode] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -77,20 +79,6 @@ export function ProjectForm({
     setSelectedTechIds((prev) =>
       prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
     );
-  }
-
-  function addGalleryItem() {
-    const trimmed = newGalleryUrl.trim();
-    if (!trimmed) return;
-    try {
-      new URL(trimmed);
-    } catch {
-      setError("Enter a valid https:// gallery image URL.");
-      return;
-    }
-    setGallery((g) => [...g, { url: trimmed, alt_text: `${title || "Project"} gallery image` }]);
-    setNewGalleryUrl("");
-    setError(null);
   }
 
   async function submitProject(isDraft: boolean) {
@@ -176,6 +164,33 @@ export function ProjectForm({
             <div className="prose prose-invert max-w-none whitespace-pre-wrap text-sm text-text-main pt-2">
               {description || "Project overview will appear here."}
             </div>
+            {gallery.length > 0 && (
+              <div className="space-y-3 border-t border-border-subtle pt-5">
+                <h3 className="text-sm font-semibold text-text-main">
+                  Reference Images ({gallery.length})
+                </h3>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  {gallery.map((item, idx) => (
+                    <figure
+                      key={`${item.url}-${idx}`}
+                      className="overflow-hidden rounded-xl border border-border-main bg-bg-secondary"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.url}
+                        alt={item.alt_text || `${title || "Project"} reference ${idx + 1}`}
+                        className="aspect-[16/10] w-full object-cover"
+                      />
+                      {item.alt_text && (
+                        <figcaption className="border-t border-border-subtle px-3 py-1.5 text-xs text-text-muted">
+                          {item.alt_text}
+                        </figcaption>
+                      )}
+                    </figure>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -475,39 +490,17 @@ export function ProjectForm({
           </div>
         </div>
 
-        <div className="border-t border-border-subtle pt-4 space-y-3">
-          <Label htmlFor="proj-gallery">Gallery image URLs (optional)</Label>
-          <div className="flex gap-2">
-            <Input
-              id="proj-gallery"
-              type="url"
-              value={newGalleryUrl}
-              onChange={(e) => setNewGalleryUrl(e.target.value)}
-              placeholder="https://... (screenshot or hardware photo)"
-            />
-            <Button variant="secondary" onClick={addGalleryItem}>
-              <Plus className="h-4 w-4" />
-              Add
-            </Button>
-          </div>
-          {gallery.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {gallery.map((item, idx) => (
-                <div key={`${item.url}-${idx}`} className="relative overflow-hidden rounded-lg border border-border-main aspect-[16/10] bg-bg-secondary">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={item.url} alt={item.alt_text} className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    aria-label="Remove gallery image"
-                    onClick={() => setGallery((g) => g.filter((_, i) => i !== idx))}
-                    className="absolute right-1.5 top-1.5 inline-flex h-6 w-6 items-center justify-center rounded bg-bg-main/85 text-error hover:bg-error hover:text-white cursor-pointer"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+        <div className="border-t border-border-subtle pt-5">
+          <MultiImageUpload
+            bucket="project-media"
+            userId={userId}
+            items={gallery}
+            onChange={setGallery}
+            coverImageUrl={coverImageUrl}
+            onSetCover={(url) => setCoverImageUrl(url)}
+            maxImages={12}
+            projectTitle={title}
+          />
         </div>
       </section>
 

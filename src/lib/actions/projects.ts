@@ -129,20 +129,36 @@ export async function createProjectAction(
     );
   }
 
-  if (parsed.data.gallery_urls.length > 0) {
-    await supabase.from("project_media").insert(
-      parsed.data.gallery_urls.map((item, idx) => ({
+  const safeGallery = parsed.data.gallery_urls
+    .map((item) => ({
+      url: sanitizeUrl(item.url),
+      alt_text: item.alt_text?.trim() || "",
+    }))
+    .filter((item): item is { url: string; alt_text: string } => Boolean(item.url))
+    .filter((item, idx, arr) => arr.findIndex((other) => other.url === item.url) === idx);
+
+  if (safeGallery.length > 0) {
+    const { error: mediaError } = await supabase.from("project_media").insert(
+      safeGallery.map((item, idx) => ({
         project_id: project.id,
         media_url: item.url,
         media_type: "image",
-        alt_text: item.alt_text || `${parsed.data.title} screenshot ${idx + 1}`,
+        alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
         display_order: idx,
       }))
     );
+    if (mediaError) {
+      console.error("[createProjectAction] project_media insert failed", {
+        projectId: project.id,
+        code: mediaError.code,
+        message: mediaError.message,
+      });
+    }
   }
 
   revalidatePath("/");
   revalidatePath("/explore");
+  revalidatePath("/trending");
   revalidatePath("/dashboard", "layout");
   return { ok: true, data: project };
 }
@@ -229,21 +245,51 @@ export async function updateProjectAction(
     );
   }
 
-  await supabase.from("project_media").delete().eq("project_id", projectId);
-  if (parsed.data.gallery_urls.length > 0) {
-    await supabase.from("project_media").insert(
-      parsed.data.gallery_urls.map((item, idx) => ({
+  const safeGallery = parsed.data.gallery_urls
+    .map((item) => ({
+      url: sanitizeUrl(item.url),
+      alt_text: item.alt_text?.trim() || "",
+    }))
+    .filter((item): item is { url: string; alt_text: string } => Boolean(item.url))
+    .filter((item, idx, arr) => arr.findIndex((other) => other.url === item.url) === idx);
+
+  const { error: deleteMediaError } = await supabase
+    .from("project_media")
+    .delete()
+    .eq("project_id", projectId);
+
+  if (deleteMediaError) {
+    console.error("[updateProjectAction] project_media delete failed", {
+      projectId,
+      code: deleteMediaError.code,
+      message: deleteMediaError.message,
+    });
+    return { ok: false, error: "Project saved, but updating reference images failed." };
+  }
+
+  if (safeGallery.length > 0) {
+    const { error: mediaError } = await supabase.from("project_media").insert(
+      safeGallery.map((item, idx) => ({
         project_id: projectId,
         media_url: item.url,
         media_type: "image",
-        alt_text: item.alt_text || `${parsed.data.title} screenshot ${idx + 1}`,
+        alt_text: item.alt_text || `${parsed.data.title} reference image ${idx + 1}`,
         display_order: idx,
       }))
     );
+    if (mediaError) {
+      console.error("[updateProjectAction] project_media insert failed", {
+        projectId,
+        code: mediaError.code,
+        message: mediaError.message,
+      });
+      return { ok: false, error: "Project saved, but some reference images could not be saved." };
+    }
   }
 
   revalidatePath("/");
   revalidatePath("/explore");
+  revalidatePath("/trending");
   revalidatePath(`/projects/${slug}`);
   revalidatePath("/dashboard", "layout");
   return { ok: true, data: { id: projectId, slug } };
