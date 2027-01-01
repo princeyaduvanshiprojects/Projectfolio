@@ -115,7 +115,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       <div
         aria-hidden="true"
         className={cn(
-          "h-9 w-9 shrink-0 rounded-full border border-border-subtle bg-bg-secondary",
+          "h-8 w-8 sm:h-9 sm:w-9 shrink-0 rounded-full border border-border-subtle bg-bg-secondary",
           className
         )}
       />
@@ -133,7 +133,7 @@ export function ThemeToggle({ className }: { className?: string }) {
       aria-label={label}
       title={label}
       className={cn(
-        "group inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
+        "group inline-flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-full border transition-colors duration-200 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main",
         isDark
           ? "border-white/14 bg-[#1c2333] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] hover:border-amber-300/40 hover:bg-[#232c40]"
           : "border-[#f59e0b]/70 bg-[#fff5e4] shadow-[0_1px_6px_rgba(245,158,11,0.2)] hover:border-[#f59e0b] hover:bg-[#ffecd1]",
@@ -143,13 +143,13 @@ export function ThemeToggle({ className }: { className?: string }) {
       {isDark ? (
         <MoonIcon
           gradId={`pf-moon-${uid}`}
-          className="h-5 w-5 drop-shadow-[0_0_5px_rgba(251,191,36,0.4)] transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6"
+          className="h-4 w-4 sm:h-5 sm:w-5 drop-shadow-[0_0_5px_rgba(251,191,36,0.4)] transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6"
         />
       ) : (
         <SunIcon
           raysId={`pf-sun-rays-${uid}`}
           coreId={`pf-sun-core-${uid}`}
-          className="h-5 w-5 drop-shadow-[0_0_4px_rgba(249,115,22,0.28)] transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12"
+          className="h-4 w-4 sm:h-5 sm:w-5 drop-shadow-[0_0_4px_rgba(249,115,22,0.28)] transition-transform duration-200 group-hover:scale-110 group-hover:rotate-12"
         />
       )}
     </button>

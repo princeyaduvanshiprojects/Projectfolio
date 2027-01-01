@@ -56,7 +56,7 @@ export function NavbarClient({
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-bg-main/90 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1400px] items-center justify-between gap-6 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto flex h-[58px] sm:h-16 max-w-[1400px] items-center justify-between gap-2 sm:gap-6 px-2.5 min-[360px]:px-3 sm:px-6 lg:px-8">
         <Logo />
 
         <nav aria-label="Main navigation" className="hidden md:flex items-center gap-7">
@@ -82,7 +82,7 @@ export function NavbarClient({
           })}
         </nav>
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-1 min-[360px]:gap-1.5 sm:gap-2.5">
           <ThemeToggle />
 
           {effectiveIsAuthenticated ? (
@@ -98,7 +98,7 @@ export function NavbarClient({
               <Link
                 href="/dashboard/notifications"
                 aria-label="Notifications"
-                className="relative inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
+                className="relative inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-border-subtle bg-bg-secondary text-text-muted hover:bg-surface-hover hover:text-text-main transition-colors"
               >
                 <Bell className="h-4 w-4" />
                 {unreadNotifications > 0 && (
@@ -116,7 +116,7 @@ export function NavbarClient({
                     aria-expanded={menuOpen}
                     aria-label="Open account menu"
                     title={profile.full_name || "Account"}
-                    className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-border-main bg-bg-secondary p-0.5 hover:border-accent/60 hover:ring-2 hover:ring-accent/25 transition-all cursor-pointer"
+                    className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-full border border-border-main bg-bg-secondary p-0.5 hover:border-accent/60 hover:ring-2 hover:ring-accent/25 transition-all cursor-pointer"
                   >
                     <Avatar
                       src={profile.avatar_url}
@@ -190,24 +190,38 @@ export function NavbarClient({
                   )}
                 </div>
               ) : (
-                <form
-                  action={signOutAction}
-                  onSubmit={handleLogoutSubmit}
-                  className="hidden md:block"
-                >
-                  <button
-                    type="submit"
-                    aria-disabled={loggingOut}
-                    className={cn(
-                      buttonClasses("ghost", "sm"),
-                      "text-error whitespace-nowrap shrink-0",
-                      loggingOut && "pointer-events-none opacity-50"
-                    )}
+                <>
+                  <Link
+                    href="/dashboard"
+                    aria-label="Dashboard"
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border-main bg-bg-secondary text-text-main md:hidden"
                   >
-                    <LogOut className="h-4 w-4" />
-                    {loggingOut ? "Logging out..." : "Log Out"}
-                  </button>
-                </form>
+                    <Avatar
+                      src={null}
+                      name={user?.email || "Account"}
+                      size="sm"
+                      className="h-full w-full border-0"
+                    />
+                  </Link>
+                  <form
+                    action={signOutAction}
+                    onSubmit={handleLogoutSubmit}
+                    className="hidden md:block"
+                  >
+                    <button
+                      type="submit"
+                      aria-disabled={loggingOut}
+                      className={cn(
+                        buttonClasses("ghost", "sm"),
+                        "text-error whitespace-nowrap shrink-0",
+                        loggingOut && "pointer-events-none opacity-50"
+                      )}
+                    >
+                      <LogOut className="h-4 w-4" />
+                      {loggingOut ? "Logging out..." : "Log Out"}
+                    </button>
+                  </form>
+                </>
               )}
             </>
           ) : (
@@ -229,7 +243,7 @@ export function NavbarClient({
             onClick={() => setMobileOpen((v) => !v)}
             aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
             aria-expanded={mobileOpen}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border-main bg-bg-secondary text-text-main md:hidden cursor-pointer"
+            className="inline-flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-lg border border-border-main bg-bg-secondary text-text-main md:hidden cursor-pointer"
           >
             {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -256,6 +270,14 @@ export function NavbarClient({
           <div className="mt-3 border-t border-border-subtle pt-3 flex flex-col gap-2">
             {effectiveIsAuthenticated ? (
               <>
+                <Link
+                  href="/dashboard/projects/new"
+                  onClick={() => setMobileOpen(false)}
+                  className={buttonClasses("primary", "md", "w-full justify-start sm:hidden")}
+                >
+                  <Plus className="h-4 w-4" />
+                  Showcase Project
+                </Link>
                 {profile && (
                   <Link
                     href={`/u/${profile.username}`}

@@ -136,11 +136,11 @@ export function ExploreShowcase({
   }, [categories]);
 
   return (
-    <div className="mx-auto w-full max-w-[1400px] px-4 pb-16 pt-12 sm:px-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[1400px] px-3.5 pb-14 pt-8 sm:px-6 sm:pb-16 sm:pt-12 lg:px-8">
       {/* Centered Hero Header + Unified Search Bar */}
       <section className="mx-auto max-w-4xl text-center">
         <TypedHeroHeadline />
-        <p className="mx-auto mt-4 max-w-[780px] text-pretty text-[15px] leading-[1.65] text-text-main/80 dark:text-[#eef3fa] dark:[text-shadow:0_1px_14px_rgba(4,10,24,0.9)] sm:text-[16px]">
+        <p className="mx-auto mt-3.5 sm:mt-4 max-w-[780px] text-pretty text-[14.5px] leading-[1.6] text-text-main/80 dark:text-[#eef3fa] dark:[text-shadow:0_1px_14px_rgba(4,10,24,0.9)] sm:text-[16px] sm:leading-[1.65]">
           Discover inspiring projects across technology, AI, software, hardware, and research.
           <br className="hidden md:inline" />{" "}
           Connect with enthusiasts, showcase your work, collaborate on ideas, and give every contributor the recognition they deserve.
@@ -149,10 +149,10 @@ export function ExploreShowcase({
         {/* Centered Unified Search + Filters Control */}
         <form
           onSubmit={handleSearch}
-          className="mx-auto mt-8 flex max-w-2xl items-center gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
+          className="mx-auto mt-6 sm:mt-8 flex max-w-2xl items-center gap-1.5 sm:gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
         >
           <div className="relative flex min-w-0 flex-1 items-center">
-            <Search className="pointer-events-none absolute left-3 h-4 w-4 text-text-subtle dark:text-[#cbd5e1]" />
+            <Search className="pointer-events-none absolute left-2.5 sm:left-3 h-4 w-4 text-text-subtle dark:text-[#cbd5e1]" />
             <input
               key={activeQuery}
               name="q"
@@ -160,7 +160,7 @@ export function ExploreShowcase({
               aria-label="Search projects"
               defaultValue={activeQuery}
               placeholder="Search projects by title, stack, or engineering domain..."
-              className="h-10 w-full min-w-0 bg-transparent pl-9 pr-2 text-sm text-text-main placeholder:text-text-subtle dark:placeholder:text-[#cbd5e1]/80 focus:outline-none sm:pr-3"
+              className="h-9 sm:h-10 w-full min-w-0 bg-transparent pl-8 sm:pl-9 pr-1.5 text-[13px] sm:text-sm text-text-main placeholder:text-text-subtle dark:placeholder:text-[#cbd5e1]/80 focus:outline-none sm:pr-3"
             />
           </div>
           <button
@@ -168,7 +168,7 @@ export function ExploreShowcase({
             onClick={() => setShowFilters((v) => !v)}
             aria-expanded={showFilters}
             className={cn(
-              "inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3.5 text-xs font-medium transition-colors cursor-pointer",
+              "inline-flex h-9 sm:h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 sm:px-3.5 text-xs font-medium transition-colors cursor-pointer",
               showFilters || activeType || activeTech || activeStatus || activeTeam !== "all"
                 ? "border-accent/50 bg-accent/15 text-accent"
                 : "border-border-subtle bg-bg-elevated text-text-muted hover:text-text-main dark:text-[#eef3fa]"

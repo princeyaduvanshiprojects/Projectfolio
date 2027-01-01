@@ -15,7 +15,7 @@ export function Logo({ className, size = "md" }: LogoProps) {
       aria-label="ProjectFolio — Build. Showcase. Get Discovered."
       className={cn(
         "group inline-flex shrink-0 items-center hover:opacity-95 transition-opacity",
-        isLg ? "gap-3" : "gap-2",
+        isLg ? "gap-3" : "gap-1.5 sm:gap-2 min-w-0",
         className
       )}
     >
@@ -23,7 +23,9 @@ export function Logo({ className, size = "md" }: LogoProps) {
       <span
         className={cn(
           "relative shrink-0 overflow-hidden rounded-lg bg-[#0a0e19] ring-1 ring-border-main/40 dark:ring-transparent",
-          isLg ? "h-[52px] w-[52px]" : "h-[38px] w-[38px]"
+          isLg
+            ? "h-[52px] w-[52px]"
+            : "h-[28px] w-[28px] min-[360px]:h-[32px] min-[360px]:w-[32px] sm:h-[38px] sm:w-[38px]"
         )}
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -39,7 +41,9 @@ export function Logo({ className, size = "md" }: LogoProps) {
         aria-hidden="true"
         className={cn(
           "shrink-0 rounded-full bg-gradient-to-b from-[#0284c7] to-[#0d9488] dark:from-[#25b8fb] dark:to-[#06fde0]",
-          isLg ? "h-12 w-[2px]" : "h-9 w-[1.5px]"
+          isLg
+            ? "h-12 w-[2px]"
+            : "h-6 w-[1.5px] min-[360px]:h-7 sm:h-9"
         )}
       />
 
@@ -50,7 +54,9 @@ export function Logo({ className, size = "md" }: LogoProps) {
         aria-label="ProjectFolio — Build. Showcase. Get Discovered."
         className={cn(
           "shrink-0 overflow-visible font-sans",
-          isLg ? "h-[52px] w-[193px]" : "h-[40px] w-[150px]"
+          isLg
+            ? "h-[52px] w-[193px]"
+            : "h-[28px] w-[105px] min-[360px]:h-[31px] min-[360px]:w-[116px] sm:h-[40px] sm:w-[150px]"
         )}
       >
         <text
