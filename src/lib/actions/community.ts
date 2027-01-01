@@ -10,7 +10,7 @@ export async function submitReviewAction(rawInput: unknown): Promise<ActionResul
   if (!isSupabaseConfigured()) return { ok: false, error: "Supabase is not configured." };
   const parsed = reviewSchema.safeParse(rawInput);
   if (!parsed.success) {
-    return { ok: false, error: "Please complete all ratings and provide at least 15 characters of feedback." };
+    return { ok: false, error: "Please select a rating (1–5 stars) and provide at least 15 characters of feedback." };
   }
 
   const supabase = await createClient();
@@ -30,15 +30,7 @@ export async function submitReviewAction(rawInput: unknown): Promise<ActionResul
     return { ok: false, error: "Project owners cannot review their own projects." };
   }
 
-  const avg = Math.max(
-    1,
-    Math.min(
-      5,
-      Math.round(
-        parsed.data.ratings.reduce((acc, r) => acc + r.rating, 0) / parsed.data.ratings.length
-      )
-    )
-  );
+  const rating = Math.max(1, Math.min(5, Math.round(parsed.data.overall_rating)));
 
   // Upsert one review per user per project per review_type
   const { data: existing } = await supabase
@@ -55,7 +47,7 @@ export async function submitReviewAction(rawInput: unknown): Promise<ActionResul
     const { error } = await supabase
       .from("reviews")
       .update({
-        overall_rating: avg,
+        overall_rating: rating,
         feedback: parsed.data.feedback,
       })
       .eq("id", reviewId);
@@ -68,7 +60,7 @@ export async function submitReviewAction(rawInput: unknown): Promise<ActionResul
         project_id: project.id,
         reviewer_id: user.id,
         review_type: parsed.data.review_type,
-        overall_rating: avg,
+        overall_rating: rating,
         feedback: parsed.data.feedback,
       })
       .select("id")
@@ -87,13 +79,15 @@ export async function submitReviewAction(rawInput: unknown): Promise<ActionResul
     });
   }
 
-  await supabase.from("review_ratings").insert(
-    parsed.data.ratings.map((r) => ({
-      review_id: reviewId,
-      criterion: r.criterion,
-      rating: r.rating,
-    }))
-  );
+  if (parsed.data.ratings && parsed.data.ratings.length > 0) {
+    await supabase.from("review_ratings").insert(
+      parsed.data.ratings.map((r) => ({
+        review_id: reviewId,
+        criterion: r.criterion,
+        rating: r.rating,
+      }))
+    );
+  }
 
   revalidatePath(`/projects/${project.slug}`);
   return { ok: true };

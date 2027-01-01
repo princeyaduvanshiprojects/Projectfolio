@@ -10,10 +10,6 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Label, Textarea } from "@/components/ui/input";
 import { StarRating } from "@/components/ui/star-rating";
 import { ReportDialog } from "./report-dialog";
-import {
-  COMMUNITY_REVIEW_CRITERIA,
-  TECHNICAL_REVIEW_CRITERIA,
-} from "@/lib/constants";
 import { deleteReviewAction, submitReviewAction } from "@/lib/actions/community";
 import { formatDate } from "@/lib/utils";
 import type { Review, ReviewType } from "@/lib/types";
@@ -50,22 +46,11 @@ export function ReviewSection({
   const initialTechExisting = technicalReviews.find((r) => r.reviewer_id === currentUserId);
 
   const [feedback, setFeedback] = React.useState(initialTechExisting?.feedback || "");
-  const [scores, setScores] = React.useState<Record<string, number>>(() => {
-    const init: Record<string, number> = {};
-    [...TECHNICAL_REVIEW_CRITERIA, ...COMMUNITY_REVIEW_CRITERIA].forEach((c) => {
-      init[c] = 4;
-    });
-    initialTechExisting?.ratings?.forEach((rt) => {
-      init[rt.criterion] = rt.rating;
-    });
-    return init;
-  });
+  const [rating, setRating] = React.useState<number>(initialTechExisting?.overall_rating || 4);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [success, setSuccess] = React.useState<string | null>(null);
 
-  const currentCriteria =
-    activeTab === "technical" ? TECHNICAL_REVIEW_CRITERIA : COMMUNITY_REVIEW_CRITERIA;
   const visibleReviews =
     activeTab === "technical" ? technicalReviews : communityReviews;
 
@@ -78,15 +63,7 @@ export function ReviewSection({
     const list = nextTab === "technical" ? technicalReviews : communityReviews;
     const existing = list.find((r) => r.reviewer_id === currentUserId);
     setFeedback(existing?.feedback || "");
-    if (existing?.ratings) {
-      setScores((prev) => {
-        const nextScores = { ...prev };
-        existing.ratings?.forEach((rt) => {
-          nextScores[rt.criterion] = rt.rating;
-        });
-        return nextScores;
-      });
-    }
+    setRating(existing?.overall_rating || 4);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -95,18 +72,11 @@ export function ReviewSection({
     setSuccess(null);
     setLoading(true);
 
-    const ratings = currentCriteria.map((criterion) => ({
-      criterion,
-      rating: scores[criterion] || 4,
-    }));
-    const avg = Math.round(ratings.reduce((s, r) => s + r.rating, 0) / ratings.length);
-
     const res = await submitReviewAction({
       project_id: projectId,
       review_type: activeTab,
-      overall_rating: avg,
+      overall_rating: rating,
       feedback,
-      ratings,
     });
     setLoading(false);
 
@@ -122,6 +92,7 @@ export function ReviewSection({
     if (!window.confirm("Delete your review?")) return;
     await deleteReviewAction(reviewId, projectSlug);
     setFeedback("");
+    setRating(4);
     router.refresh();
   }
 
@@ -215,21 +186,21 @@ export function ReviewSection({
             </div>
           )}
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {currentCriteria.map((criterion) => (
-              <div
-                key={criterion}
-                className="flex items-center justify-between rounded-lg border border-border-subtle bg-bg-card px-3 py-2"
-              >
-                <span className="text-xs font-medium text-text-main">{criterion}</span>
-                <StarRating
-                  size="sm"
-                  value={scores[criterion] || 4}
-                  label={criterion}
-                  onChange={(val) => setScores((s) => ({ ...s, [criterion]: val }))}
-                />
-              </div>
-            ))}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border-subtle bg-bg-card px-4 py-3">
+            <span className="text-sm font-medium text-text-main">
+              Overall Rating
+            </span>
+            <div className="flex items-center gap-2.5">
+              <StarRating
+                size="md"
+                value={rating}
+                label="Overall rating"
+                onChange={setRating}
+              />
+              <span className="min-w-[2.5rem] text-right text-sm font-semibold tabular-nums text-text-main">
+                {rating}/5
+              </span>
+            </div>
           </div>
 
           <div>
@@ -298,19 +269,6 @@ export function ReviewSection({
               <p className="text-sm text-text-main whitespace-pre-wrap leading-relaxed">
                 {review.feedback}
               </p>
-
-              {review.ratings && review.ratings.length > 0 && (
-                <div className="flex flex-wrap gap-2 pt-1">
-                  {review.ratings.map((rt) => (
-                    <span
-                      key={rt.id}
-                      className="rounded border border-border-subtle bg-bg-card px-2 py-0.5 text-[11px] text-text-muted"
-                    >
-                      {rt.criterion}: <strong className="text-text-main">{rt.rating}/5</strong>
-                    </span>
-                  ))}
-                </div>
-              )}
 
               <div className="flex items-center justify-end gap-3 pt-1">
                 {review.reviewer_id === currentUserId ? (
