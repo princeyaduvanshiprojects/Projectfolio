@@ -202,8 +202,8 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border-subtle pt-6 text-xs text-text-subtle sm:flex-row">
-          <p>© {new Date().getFullYear()} ProjectFolio. Built for builders and technology creators.</p>
-          <p>Projects speak louder than profiles.</p>
+          <p>© {new Date().getFullYear()} ProjectFolio. All rights reserved.</p>
+          <p>Projects speak louder than words.</p>
         </div>
       </div>
     </footer>
