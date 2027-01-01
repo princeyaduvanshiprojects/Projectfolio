@@ -7,10 +7,13 @@ import { AlertCircle, CheckCircle2, Loader2, MailCheck, RefreshCw } from "lucide
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { resendVerificationEmailAction } from "@/lib/actions/auth";
+import { getSafeRedirectPath } from "@/lib/utils";
 
 function VerifyEmailInner() {
   const params = useSearchParams();
   const initialEmail = params.get("email") || "";
+  const rawNext = params.get("next");
+  const safeNext = rawNext ? getSafeRedirectPath(rawNext, "/onboarding") : undefined;
   const [email, setEmail] = React.useState(initialEmail);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
@@ -34,7 +37,10 @@ function VerifyEmailInner() {
     submittingRef.current = true;
     setLoading(true);
     try {
-      const res = await resendVerificationEmailAction({ email: email.trim() });
+      const res = await resendVerificationEmailAction({
+        email: email.trim(),
+        next: safeNext,
+      });
       if (!res.ok) {
         setError(res.error || "Could not resend verification email.");
         return;
@@ -137,7 +143,10 @@ function VerifyEmailInner() {
       </form>
 
       <div className="flex flex-col gap-2 border-t border-border-subtle pt-4">
-        <Link href="/login" className={buttonClasses("primary", "md", "w-full")}>
+        <Link
+          href={safeNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login"}
+          className={buttonClasses("primary", "md", "w-full")}
+        >
           Go to Log In
         </Link>
         <Link href="/" className={buttonClasses("ghost", "sm", "w-full")}>

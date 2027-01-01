@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
+import { getSafeRedirectPath } from "@/lib/utils";
 
 interface AuthSessionState {
   user: User | null;
@@ -31,6 +32,12 @@ export function useAuthSession() {
 
 const AUTH_PAGES = new Set(["/login", "/signup"]);
 const SYNC_ON_NAV_PREFIXES = ["/dashboard", "/onboarding", "/admin"];
+
+function getAuthPageTarget(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  const next = new URLSearchParams(window.location.search).get("next");
+  return getSafeRedirectPath(next, "/dashboard");
+}
 
 export function AuthSessionListener({
   children,
@@ -81,7 +88,7 @@ export function AuthSessionListener({
         userId &&
         AUTH_PAGES.has(pathnameRef.current)
       ) {
-        router.replace("/dashboard");
+        router.replace(getAuthPageTarget());
       }
     },
     [router]
@@ -150,7 +157,7 @@ export function AuthSessionListener({
       if (event === "INITIAL_SESSION") {
         lastUserIdRef.current = nextUserId;
         if (nextUserId && AUTH_PAGES.has(pathnameRef.current)) {
-          router.replace("/dashboard");
+          router.replace(getAuthPageTarget());
         }
         return;
       }
@@ -163,7 +170,7 @@ export function AuthSessionListener({
       if (event === "SIGNED_IN" && prevUserId !== nextUserId) {
         lastUserIdRef.current = nextUserId;
         if (AUTH_PAGES.has(pathnameRef.current)) {
-          router.replace("/dashboard");
+          router.replace(getAuthPageTarget());
         } else {
           router.refresh();
         }

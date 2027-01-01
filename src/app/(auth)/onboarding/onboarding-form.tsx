@@ -12,9 +12,14 @@ import type { Profile } from "@/lib/types";
 interface OnboardingFormProps {
   profile: Profile | null;
   educationPrograms: string[];
+  nextPath?: string;
 }
 
-export function OnboardingForm({ profile, educationPrograms }: OnboardingFormProps) {
+export function OnboardingForm({
+  profile,
+  educationPrograms,
+  nextPath = "/dashboard",
+}: OnboardingFormProps) {
   const router = useRouter();
   const [fullName, setFullName] = React.useState(profile?.full_name || "");
   const [username, setUsername] = React.useState(profile?.username || "");
@@ -66,7 +71,7 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
       }
 
       setRedirecting(true);
-      router.push("/dashboard");
+      router.replace(nextPath);
       router.refresh();
     } catch {
       setError("Network error while saving your profile. Please try again.");

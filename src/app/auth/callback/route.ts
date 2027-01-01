@@ -152,7 +152,11 @@ export async function GET(request: Request) {
             return redirectWithSession(`${redirectOrigin}/login?error=account_suspended`);
           }
           if (!profile || !profile.onboarding_completed) {
-            return redirectWithSession(`${redirectOrigin}/onboarding`);
+            const onboardingTarget =
+              next !== "/dashboard" && next !== "/onboarding"
+                ? `/onboarding?next=${encodeURIComponent(next)}`
+                : "/onboarding";
+            return redirectWithSession(`${redirectOrigin}${onboardingTarget}`);
           }
         }
       }

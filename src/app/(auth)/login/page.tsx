@@ -200,13 +200,23 @@ function LoginFormInner() {
       <div className="space-y-2 border-t border-border-subtle pt-4 text-center text-sm text-text-muted">
         <p>
           New to ProjectFolio?{" "}
-          <Link href="/signup" className="font-medium text-accent hover:text-accent-hover">
+          <Link
+            href={searchParams.get("next") ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
+            className="font-medium text-accent hover:text-accent-hover"
+          >
             Create a student account
           </Link>
         </p>
         <p className="text-xs">
           Need a new confirmation link?{" "}
-          <Link href="/verify-email" className="text-accent-sky hover:underline">
+          <Link
+            href={
+              searchParams.get("next")
+                ? `/verify-email?next=${encodeURIComponent(next)}`
+                : "/verify-email"
+            }
+            className="text-accent-sky hover:underline"
+          >
             Resend verification email
           </Link>
         </p>

@@ -4,6 +4,7 @@ import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { createClient } from "@/lib/supabase/server";
 import { signOutAction } from "@/lib/actions/auth";
 import { DEFAULT_ACADEMIC_PROGRAMS } from "@/lib/constants";
+import { getSafeRedirectPath } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { OnboardingForm } from "./onboarding-form";
 
@@ -11,11 +12,23 @@ export const metadata = {
   title: "Student Onboarding",
 };
 
-export default async function OnboardingPage() {
-  const { userId, profile, supabaseConfigured } = await getCurrentUserAndProfile();
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}) {
+  const [sp, { userId, profile, supabaseConfigured }] = await Promise.all([
+    searchParams,
+    getCurrentUserAndProfile(),
+  ]);
+  const nextPath = getSafeRedirectPath(sp.next, "/dashboard");
 
   if (supabaseConfigured && !userId) {
-    redirect("/login?next=/onboarding");
+    const onboardingUrl =
+      nextPath !== "/dashboard"
+        ? `/onboarding?next=${encodeURIComponent(nextPath)}`
+        : "/onboarding";
+    redirect(`/login?next=${encodeURIComponent(onboardingUrl)}`);
   }
 
   if (supabaseConfigured && profile?.is_suspended) {
@@ -38,7 +51,7 @@ export default async function OnboardingPage() {
   }
 
   if (supabaseConfigured && profile?.onboarding_completed) {
-    redirect("/dashboard");
+    redirect(nextPath);
   }
 
   let programs: string[] = [...DEFAULT_ACADEMIC_PROGRAMS];
@@ -68,7 +81,11 @@ export default async function OnboardingPage() {
           Choose your unique username and tell the community what you study and build.
         </p>
       </div>
-      <OnboardingForm profile={profile} educationPrograms={programs} />
+      <OnboardingForm
+        profile={profile}
+        educationPrograms={programs}
+        nextPath={nextPath}
+      />
     </div>
   );
 }

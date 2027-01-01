@@ -57,6 +57,7 @@ export async function signUpAction(formData: {
   password: string;
   confirmPassword: string;
   acceptTerms: boolean;
+  next?: string;
 }): Promise<ActionResult<{ needsVerification: boolean }>> {
   if (!isSupabaseConfigured()) {
     return {
@@ -78,12 +79,13 @@ export async function signUpAction(formData: {
   try {
     const [supabase, headerStore] = await Promise.all([createClient(), headers()]);
     const siteUrl = resolveSiteUrlFromHeaders(headerStore);
+    const safeNext = getSafeRedirectPath(formData.next, "/onboarding");
     const { data, error } = await supabase.auth.signUp({
       email: parsed.data.email.toLowerCase(),
       password: parsed.data.password,
       options: {
         data: { full_name: parsed.data.fullName },
-        emailRedirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+        emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
       },
     });
 
@@ -169,10 +171,13 @@ export async function loginAction(formData: {
     }
 
     revalidatePath("/", "layout");
+    const safeNext = getSafeRedirectPath(formData.next, "/dashboard");
     const redirectTo =
       !profile || !profile.onboarding_completed
-        ? "/onboarding"
-        : getSafeRedirectPath(formData.next, "/dashboard");
+        ? safeNext !== "/dashboard"
+          ? `/onboarding?next=${encodeURIComponent(safeNext)}`
+          : "/onboarding"
+        : safeNext;
 
     return { ok: true, data: { redirectTo } };
   } catch (err) {
@@ -188,6 +193,7 @@ export async function loginAction(formData: {
 
 export async function resendVerificationEmailAction(formData: {
   email: string;
+  next?: string;
 }): Promise<ActionResult> {
   if (!isSupabaseConfigured()) {
     return {
@@ -209,11 +215,12 @@ export async function resendVerificationEmailAction(formData: {
   try {
     const [supabase, headerStore] = await Promise.all([createClient(), headers()]);
     const siteUrl = resolveSiteUrlFromHeaders(headerStore);
+    const safeNext = getSafeRedirectPath(formData.next, "/onboarding");
     const { error } = await supabase.auth.resend({
       type: "signup",
       email: parsed.data.email.toLowerCase(),
       options: {
-        emailRedirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+        emailRedirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(safeNext)}`,
       },
     });
 

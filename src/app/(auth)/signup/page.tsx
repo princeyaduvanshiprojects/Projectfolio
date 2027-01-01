@@ -2,16 +2,21 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertCircle, ArrowRight, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { signUpAction } from "@/lib/actions/auth";
+import { getSafeRedirectPath } from "@/lib/utils";
 
-export default function SignupPage() {
+function SignupFormInner() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const rawNext = searchParams.get("next");
+  const safeNext = rawNext ? getSafeRedirectPath(rawNext, "/onboarding") : "/onboarding";
+  const hasCustomNext = Boolean(rawNext && safeNext !== "/dashboard" && safeNext !== "/onboarding");
   const { user, isInitialized, refreshSession } = useAuthSession();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -55,6 +60,7 @@ export default function SignupPage() {
         password,
         confirmPassword,
         acceptTerms,
+        next: safeNext,
       });
 
       if (!res.ok) {
@@ -65,11 +71,17 @@ export default function SignupPage() {
 
       if (res.data?.needsVerification) {
         setSuccessMsg("Account created! Redirecting to email verification...");
-        router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+        const verifyParams = new URLSearchParams({ email: email.trim() });
+        if (hasCustomNext) verifyParams.set("next", safeNext);
+        router.push(`/verify-email?${verifyParams.toString()}`);
       } else {
         setSuccessMsg("Account created! Continuing to onboarding...");
         await refreshSession();
-        router.replace("/onboarding");
+        router.replace(
+          hasCustomNext
+            ? `/onboarding?next=${encodeURIComponent(safeNext)}`
+            : "/onboarding"
+        );
         router.refresh();
       }
     } catch {
@@ -125,7 +137,7 @@ export default function SignupPage() {
       <div className="space-y-4">
         <GoogleAuthButton
           mode="signup"
-          next="/onboarding"
+          next={safeNext}
           disabled={loading || Boolean(successMsg)}
           onError={(msg) => setError(msg)}
         />
@@ -258,10 +270,21 @@ export default function SignupPage() {
 
       <p className="border-t border-border-subtle pt-4 text-center text-sm text-text-muted">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-accent hover:text-accent-hover">
+        <Link
+          href={hasCustomNext ? `/login?next=${encodeURIComponent(safeNext)}` : "/login"}
+          className="font-medium text-accent hover:text-accent-hover"
+        >
           Log in
         </Link>
       </p>
     </div>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <React.Suspense fallback={<div className="h-96 animate-pulse rounded-2xl bg-bg-card" />}>
+      <SignupFormInner />
+    </React.Suspense>
   );
 }

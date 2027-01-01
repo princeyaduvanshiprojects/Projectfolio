@@ -4,6 +4,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Compass,
@@ -17,6 +18,7 @@ import {
 } from "lucide-react";
 import { ProjectCard } from "@/components/projects/project-card";
 import { TypedHeroHeadline } from "@/components/explore/typed-hero-headline";
+import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/feedback";
@@ -50,6 +52,8 @@ export function ExploreShowcase({
 }: ExploreShowcaseProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user, isInitialized } = useAuthSession();
+  const effectiveAuthenticated = isInitialized ? Boolean(user) : isAuthenticated;
   const [, startTransition] = React.useTransition();
   const [showFilters, setShowFilters] = React.useState(false);
   const [selectedPreview, setSelectedPreview] = React.useState<PreviewProject | null>(null);
@@ -146,10 +150,39 @@ export function ExploreShowcase({
           Connect with enthusiasts, showcase your work, collaborate on ideas, and give every contributor the recognition they deserve.
         </p>
 
+        {/* Primary & Secondary Hero CTAs (Homepage) */}
+        {basePath === "/" && (
+          <div className="mx-auto mt-6 flex max-w-md flex-col items-stretch justify-center gap-3 sm:mt-7 sm:max-w-none sm:flex-row sm:items-center">
+            <Link
+              href={
+                effectiveAuthenticated
+                  ? "/dashboard/projects/new"
+                  : "/signup?next=%2Fdashboard%2Fprojects%2Fnew"
+              }
+              className="group inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-accent px-5 text-sm font-semibold text-accent-fg shadow-sm transition-all duration-150 hover:-translate-y-0.5 hover:bg-accent-hover hover:shadow-md active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:w-auto"
+            >
+              <span>Add Your Project</span>
+              <ArrowUpRight
+                aria-hidden="true"
+                className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </Link>
+            <Link
+              href="/explore"
+              className="inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-border-main bg-bg-card/85 px-5 text-sm font-medium text-text-main backdrop-blur-sm transition-all duration-150 hover:-translate-y-0.5 hover:border-accent/45 hover:bg-surface-hover active:translate-y-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg-main sm:w-auto"
+            >
+              Explore Projects
+            </Link>
+          </div>
+        )}
+
         {/* Centered Unified Search + Filters Control */}
         <form
           onSubmit={handleSearch}
-          className="mx-auto mt-6 sm:mt-8 flex max-w-2xl items-center gap-1.5 sm:gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60"
+          className={cn(
+            "mx-auto flex max-w-2xl items-center gap-1.5 sm:gap-2 rounded-xl border border-border-main bg-bg-card p-1.5 transition-colors focus-within:border-accent/60",
+            basePath === "/" ? "mt-5 sm:mt-6" : "mt-6 sm:mt-8"
+          )}
         >
           <div className="relative flex min-w-0 flex-1 items-center">
             <Search className="pointer-events-none absolute left-2.5 sm:left-3 h-4 w-4 text-text-subtle dark:text-[#cbd5e1]" />

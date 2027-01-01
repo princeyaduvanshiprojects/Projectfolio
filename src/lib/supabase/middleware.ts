@@ -8,6 +8,7 @@ import {
   hasSupabaseAuthCookie,
   isHttpsRequest,
 } from "./cookies";
+import { getSafeRedirectPath } from "@/lib/utils";
 
 const PROTECTED_PREFIXES = ["/dashboard", "/admin", "/onboarding"];
 const AUTH_PAGES = ["/login", "/signup"];
@@ -143,9 +144,12 @@ export async function updateSession(request: NextRequest) {
   }
 
   if (isAuthenticated && isAuthPage) {
-    const dashboardUrl = request.nextUrl.clone();
-    dashboardUrl.pathname = "/dashboard";
-    return copyCookies(supabaseResponse, NextResponse.redirect(dashboardUrl));
+    const safeNext = getSafeRedirectPath(
+      request.nextUrl.searchParams.get("next"),
+      "/dashboard"
+    );
+    const targetUrl = new URL(safeNext, request.nextUrl.origin);
+    return copyCookies(supabaseResponse, NextResponse.redirect(targetUrl));
   }
 
   return supabaseResponse;
