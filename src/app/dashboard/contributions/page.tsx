@@ -21,23 +21,39 @@ export default async function ContributionsPage() {
     const selectClause =
       "*, project:projects(id, slug, title, tagline, cover_image_url, status, project_type)";
 
-    const [byUserRes, byEmailRes] = await Promise.all([
+    const normalizedEmail = email?.trim().toLowerCase() || null;
+    const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+    const admin = normalizedEmail ? createAdminClientIfConfigured() : null;
+
+    const [byUserRes, byEmailRes, adminEmailRes] = await Promise.all([
       supabase
         .from("project_contributors")
         .select(selectClause)
         .eq("user_id", userId)
         .order("invited_at", { ascending: false }),
-      email
+      normalizedEmail
         ? supabase
             .from("project_contributors")
             .select(selectClause)
-            .ilike("invited_email", email.trim().toLowerCase())
+            .ilike("invited_email", normalizedEmail)
+            .order("invited_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
+      admin && normalizedEmail
+        ? admin
+            .from("project_contributors")
+            .select(selectClause)
+            .is("user_id", null)
+            .ilike("invited_email", normalizedEmail)
             .order("invited_at", { ascending: false })
         : Promise.resolve({ data: [] }),
     ]);
 
     const mergedMap = new Map<string, ProjectContributor>();
-    for (const row of [...(byUserRes.data || []), ...(byEmailRes.data || [])]) {
+    for (const row of [
+      ...(byUserRes.data || []),
+      ...(byEmailRes.data || []),
+      ...(adminEmailRes.data || []),
+    ]) {
       const typed = row as ProjectContributor;
       if (!mergedMap.has(typed.id)) {
         mergedMap.set(typed.id, typed);

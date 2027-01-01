@@ -6,6 +6,7 @@ import { Search, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/constants";
+import { trackProjectSearch } from "@/lib/analytics/ga4";
 import type { Category, Technology } from "@/lib/types";
 
 interface ExploreControlsProps {
@@ -28,6 +29,17 @@ export function ExploreControls({ categories, technologies }: ExploreControlsPro
       params.delete(key);
     }
     params.delete("page");
+    if (value || key === "q") {
+      trackProjectSearch({
+        searchTerm: params.get("q") || undefined,
+        category: params.get("category") || undefined,
+        projectType: params.get("type") || undefined,
+        tech: params.get("tech") || undefined,
+        status: params.get("status") || undefined,
+        team: params.get("team") || undefined,
+        sort: params.get("sort") || undefined,
+      });
+    }
     startTransition(() => {
       router.push(`/explore?${params.toString()}`);
     });

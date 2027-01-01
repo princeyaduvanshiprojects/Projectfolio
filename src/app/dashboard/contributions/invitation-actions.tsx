@@ -8,6 +8,7 @@ import {
   removeContributorAction,
   respondToInvitationAction,
 } from "@/lib/actions/contributors";
+import { trackCollaborationInviteAccepted } from "@/lib/analytics/ga4";
 
 export function InvitationActions({
   invitationId,
@@ -32,6 +33,9 @@ export function InvitationActions({
     if (!res.ok) {
       setError(res.error || "Unable to update invitation.");
       return;
+    }
+    if (decision === "accepted") {
+      trackCollaborationInviteAccepted({ source: "dashboard" });
     }
     setNotice(
       decision === "accepted"

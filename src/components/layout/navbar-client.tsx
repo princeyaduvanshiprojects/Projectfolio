@@ -11,11 +11,12 @@ import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/lib/actions/auth";
 import { useAuthSession } from "@/components/auth/auth-session-listener";
+import { trackLogout } from "@/lib/analytics/ga4";
 import type { Profile } from "@/lib/types";
 
 const NAV_LINKS = [
   { href: "/explore", label: "Explore" },
-  { href: "/trending", label: "Trending" },
+  { href: "/trending", label: "Leaderboard" },
   { href: "/categories", label: "Categories" },
   { href: "/how-it-works", label: "How It Works" },
   { href: "/about", label: "About" },
@@ -51,6 +52,7 @@ export function NavbarClient({
     setLoggingOut(true);
     setMenuOpen(false);
     setMobileOpen(false);
+    trackLogout();
     clearSessionState();
   }
 

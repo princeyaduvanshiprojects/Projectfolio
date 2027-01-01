@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { signUpAction } from "@/lib/actions/auth";
+import { trackSignUp } from "@/lib/analytics/ga4";
 import { getSafeRedirectPath } from "@/lib/utils";
 
 function SignupFormInner() {
@@ -68,6 +69,8 @@ function SignupFormInner() {
         if (res.fieldErrors) setFieldErrors(res.fieldErrors);
         return;
       }
+
+      trackSignUp("email");
 
       if (res.data?.needsVerification) {
         setSuccessMsg("Account created! Redirecting to email verification...");

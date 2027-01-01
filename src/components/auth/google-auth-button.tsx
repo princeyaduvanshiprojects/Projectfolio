@@ -14,6 +14,7 @@ import {
   isSupabaseConfigured,
 } from "@/lib/supabase/env";
 import { getSafeRedirectPath } from "@/lib/utils";
+import { setPendingOAuthMode } from "@/lib/analytics/ga4";
 
 interface GoogleAuthButtonProps {
   mode: "login" | "signup";
@@ -83,6 +84,8 @@ export function GoogleAuthButton({
           return true;
         }
       })();
+
+      setPendingOAuthMode(mode);
 
       if (isInIframe) {
         // Google blocks rendering accounts.google.com inside iframes, and CHIPS

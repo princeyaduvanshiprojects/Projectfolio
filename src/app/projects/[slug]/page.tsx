@@ -22,6 +22,7 @@ import { AuthorCollabLinks } from "@/components/projects/author-collab-links";
 import { ProjectGallery } from "@/components/projects/project-gallery";
 import { ReviewSection } from "@/components/projects/review-section";
 import { CommentSection } from "@/components/projects/comment-section";
+import { TrackViewEvent } from "@/components/analytics/track-view-event";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getProjectBySlug } from "@/lib/queries/projects";
 import { formatCompactNumber, formatDate, sanitizeUrl } from "@/lib/utils";
@@ -67,6 +68,13 @@ export default async function ProjectDetailPage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TrackViewEvent
+        type="project_view"
+        projectSlug={project.slug}
+        category={project.category?.slug || project.category?.name}
+        projectType={project.project_type}
+        status={project.status}
+      />
       <Navbar />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6 lg:px-8 space-y-10">
         {/* Hero / Header */}

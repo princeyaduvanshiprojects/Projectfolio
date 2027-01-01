@@ -29,6 +29,11 @@ export default async function DashboardPage() {
 
   if (supabaseConfigured && userId) {
     const supabase = await createClient();
+    const normalizedEmail = email?.trim().toLowerCase() || null;
+    const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+    const admin = normalizedEmail ? createAdminClientIfConfigured() : null;
+    const emailReader = admin || supabase;
+
     const [aRes, pUserRes, pEmailRes, bRes] = await Promise.all([
       supabase
         .from("project_contributors")
@@ -40,12 +45,12 @@ export default async function DashboardPage() {
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .eq("invitation_status", "pending"),
-      email
-        ? supabase
+      normalizedEmail
+        ? emailReader
             .from("project_contributors")
             .select("id", { count: "exact", head: true })
             .is("user_id", null)
-            .ilike("invited_email", email.trim().toLowerCase())
+            .ilike("invited_email", normalizedEmail)
             .eq("invitation_status", "pending")
         : Promise.resolve({ count: 0 }),
       supabase

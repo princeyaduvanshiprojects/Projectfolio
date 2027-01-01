@@ -3,6 +3,7 @@ import { Plus_Jakarta_Sans, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/layout/theme-provider";
 import { AuthSessionListener } from "@/components/auth/auth-session-listener";
+import { GoogleAnalytics } from "@/components/analytics/google-analytics";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta-sans",
@@ -119,6 +120,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
+          <GoogleAnalytics />
           <AuthSessionListener>{children}</AuthSessionListener>
         </ThemeProvider>
       </body>

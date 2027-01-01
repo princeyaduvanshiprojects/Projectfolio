@@ -15,6 +15,7 @@ import {
   PROJECT_VISIBILITIES,
 } from "@/lib/constants";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
+import { trackProjectCreate, trackProjectSubmit } from "@/lib/analytics/ga4";
 import { slugify } from "@/lib/utils";
 import type { Category, Project, Technology } from "@/lib/types";
 
@@ -190,6 +191,24 @@ export function ProjectForm({
         errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       });
       return;
+    }
+
+    if (mode === "create") {
+      trackProjectCreate({
+        projectType,
+        status,
+        visibility,
+        isDraft,
+      });
+    }
+
+    if (!isDraft) {
+      trackProjectSubmit({
+        mode,
+        projectType,
+        status,
+        visibility,
+      });
     }
 
     if (mode === "create" && res.data) {

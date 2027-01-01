@@ -9,6 +9,7 @@ import { Input, Label } from "@/components/ui/input";
 import { GoogleAuthButton } from "@/components/auth/google-auth-button";
 import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { loginAction } from "@/lib/actions/auth";
+import { trackLogin } from "@/lib/analytics/ga4";
 
 function getInitialError(urlError: string | null): string | null {
   if (urlError === "oauth_cancelled") {
@@ -60,6 +61,7 @@ function LoginFormInner() {
         return;
       }
 
+      trackLogin("email");
       setRedirecting(true);
       await refreshSession();
       const target = res.data?.redirectTo || "/dashboard";

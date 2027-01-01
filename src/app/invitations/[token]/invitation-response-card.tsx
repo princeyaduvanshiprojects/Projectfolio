@@ -15,6 +15,10 @@ import {
 import { Button, buttonClasses } from "@/components/ui/button";
 import { respondToInvitationByTokenAction } from "@/lib/actions/contributors";
 import { createClient } from "@/lib/supabase/client";
+import {
+  trackCollaborationInviteAccepted,
+  trackLogout,
+} from "@/lib/analytics/ga4";
 
 export function InvitationTokenResponse({
   token,
@@ -40,6 +44,9 @@ export function InvitationTokenResponse({
       if (!res.ok) {
         setError(res.error || "Unable to respond to invitation.");
         return;
+      }
+      if (decision === "accepted") {
+        trackCollaborationInviteAccepted({ source: "invite_link" });
       }
       setCompletedDecision(decision);
       router.refresh();
@@ -137,6 +144,7 @@ export function SwitchAccountButton({ nextPath }: { nextPath: string }) {
     try {
       const supabase = createClient();
       await supabase.auth.signOut();
+      trackLogout();
     } catch {
       // Proceed to login redirect regardless
     }

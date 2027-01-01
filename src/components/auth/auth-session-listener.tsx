@@ -6,6 +6,12 @@ import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { getSafeRedirectPath } from "@/lib/utils";
+import {
+  consumePendingOAuthMode,
+  trackLogin,
+  trackSignUp,
+  wasRecentAuthEventTracked,
+} from "@/lib/analytics/ga4";
 
 interface AuthSessionState {
   user: User | null;
@@ -77,6 +83,14 @@ export function AuthSessionListener({
       if (!mountedRef.current || seq < syncSeqRef.current) return;
       const userId = session?.user?.id ?? null;
       lastUserIdRef.current = userId;
+      if (userId) {
+        const pendingOAuth = consumePendingOAuthMode();
+        if (pendingOAuth === "signup" && !wasRecentAuthEventTracked("sign_up")) {
+          trackSignUp("google");
+        } else if (pendingOAuth === "login" && !wasRecentAuthEventTracked("login")) {
+          trackLogin("google");
+        }
+      }
       setState({
         user: session?.user ?? null,
         session,
@@ -156,6 +170,14 @@ export function AuthSessionListener({
 
       if (event === "INITIAL_SESSION") {
         lastUserIdRef.current = nextUserId;
+        if (nextUserId) {
+          const pendingOAuth = consumePendingOAuthMode();
+          if (pendingOAuth === "signup" && !wasRecentAuthEventTracked("sign_up")) {
+            trackSignUp("google");
+          } else if (pendingOAuth === "login" && !wasRecentAuthEventTracked("login")) {
+            trackLogin("google");
+          }
+        }
         if (nextUserId && AUTH_PAGES.has(pathnameRef.current)) {
           router.replace(getAuthPageTarget());
         }
@@ -169,6 +191,14 @@ export function AuthSessionListener({
 
       if (event === "SIGNED_IN" && prevUserId !== nextUserId) {
         lastUserIdRef.current = nextUserId;
+        if (nextUserId) {
+          const pendingOAuth = consumePendingOAuthMode();
+          if (pendingOAuth === "signup" && !wasRecentAuthEventTracked("sign_up")) {
+            trackSignUp("google");
+          } else if (pendingOAuth === "login" && !wasRecentAuthEventTracked("login")) {
+            trackLogin("google");
+          }
+        }
         if (AUTH_PAGES.has(pathnameRef.current)) {
           router.replace(getAuthPageTarget());
         } else {

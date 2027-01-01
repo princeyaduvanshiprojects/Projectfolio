@@ -18,6 +18,7 @@ import { EmptyState } from "@/components/ui/feedback";
 import { ProjectCard } from "@/components/projects/project-card";
 import { AuthorCollabLinks } from "@/components/projects/author-collab-links";
 import { FollowButton } from "@/components/profile/follow-button";
+import { TrackViewEvent } from "@/components/analytics/track-view-event";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getPublicProfileByUsername } from "@/lib/queries/profiles";
 import { formatCompactNumber, formatDate } from "@/lib/utils";
@@ -70,6 +71,12 @@ export default async function StudentProfilePage({
 
   return (
     <div className="min-h-screen flex flex-col">
+      <TrackViewEvent
+        type="profile_view"
+        profileHandle={profile.username}
+        projectsCount={stats.projectsCount}
+        contributionsCount={stats.contributionsCount}
+      />
       <Navbar />
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-6 lg:px-8 space-y-10">
         {/* Profile Header */}

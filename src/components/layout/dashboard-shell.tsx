@@ -23,6 +23,7 @@ import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/lib/actions/auth";
 import { useAuthSession } from "@/components/auth/auth-session-listener";
+import { trackLogout } from "@/lib/analytics/ga4";
 import type { Profile } from "@/lib/types";
 
 interface DashboardShellProps {
@@ -58,6 +59,7 @@ export function DashboardShell({
     }
     loggingOutRef.current = true;
     setLoggingOut(true);
+    trackLogout();
     clearSessionState();
   }
 

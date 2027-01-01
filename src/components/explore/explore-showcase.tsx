@@ -23,6 +23,7 @@ import { Button, buttonClasses } from "@/components/ui/button";
 import { Select } from "@/components/ui/input";
 import { EmptyState } from "@/components/ui/feedback";
 import { PROJECT_STATUSES, PROJECT_TYPES } from "@/lib/constants";
+import { trackProjectSearch } from "@/lib/analytics/ga4";
 import { cn, formatCompactNumber } from "@/lib/utils";
 import type { Category, Project, Technology } from "@/lib/types";
 import type { PreviewProject } from "@/lib/showcase-previews";
@@ -92,6 +93,17 @@ export function ExploreShowcase({
       params.delete(key);
     }
     params.delete("page");
+    if (value || key === "q") {
+      trackProjectSearch({
+        searchTerm: params.get("q") || undefined,
+        category: params.get("category") || undefined,
+        projectType: params.get("type") || undefined,
+        tech: params.get("tech") || undefined,
+        status: params.get("status") || undefined,
+        team: params.get("team") || undefined,
+        sort: params.get("sort") || undefined,
+      });
+    }
     const qs = params.toString();
     startTransition(() => {
       router.push(qs ? `${basePath}?${qs}` : basePath);

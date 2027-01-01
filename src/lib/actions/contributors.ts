@@ -68,14 +68,10 @@ async function resolveUserEmailForInvite(
     // RPC may not exist if migration 0007 has not been applied yet.
   }
 
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
-  if (serviceRoleKey && supabaseUrl) {
+  const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+  const admin = createAdminClientIfConfigured();
+  if (admin) {
     try {
-      const { createClient: createAdminClient } = await import("@supabase/supabase-js");
-      const admin = createAdminClient(supabaseUrl, serviceRoleKey, {
-        auth: { autoRefreshToken: false, persistSession: false },
-      });
       const { data } = await admin.auth.admin.getUserById(userId);
       if (data?.user?.email) {
         return data.user.email.trim().toLowerCase();
@@ -104,6 +100,29 @@ async function resolveUserIdByEmailForInvite(
   } catch {
     // RPC may not exist if migration 0007 has not been applied yet.
   }
+
+  const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+  const admin = createAdminClientIfConfigured();
+  if (admin) {
+    try {
+      const normalized = email.trim().toLowerCase();
+      for (let page = 1; page <= 5; page++) {
+        const { data, error } = await admin.auth.admin.listUsers({
+          page,
+          perPage: 200,
+        });
+        if (error || !data?.users?.length) break;
+        const matched = data.users.find(
+          (u) => u.email?.trim().toLowerCase() === normalized
+        );
+        if (matched) return matched.id;
+        if (data.users.length < 200) break;
+      }
+    } catch {
+      // Ignore admin lookup failure
+    }
+  }
+
   return null;
 }
 
@@ -389,13 +408,25 @@ export async function resendContributorInvitationEmailAction(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Unauthorized." };
 
-  const { data: invite } = await supabase
+  let inviteQuery = await supabase
     .from("project_contributors")
     .select(
       "id, project_id, user_id, invited_email, role, contribution_description, invitation_status, invitation_token, expires_at, project:projects(id, owner_id, title, slug)"
     )
     .eq("id", invitationId)
     .maybeSingle();
+
+  if (inviteQuery.error && isMissingColumnError(inviteQuery.error)) {
+    inviteQuery = await supabase
+      .from("project_contributors")
+      .select(
+        "id, project_id, user_id, invited_email, role, contribution_description, invitation_status, project:projects(id, owner_id, title, slug)"
+      )
+      .eq("id", invitationId)
+      .maybeSingle() as typeof inviteQuery;
+  }
+
+  const invite = inviteQuery.data;
 
   const proj = invite?.project as unknown as {
     id: string;
@@ -505,13 +536,68 @@ export async function respondToInvitationAction(
   } = await supabase.auth.getUser();
   if (!user) return { ok: false, error: "Unauthorized." };
 
-  const { data: invite } = await supabase
+  let inviteRes = await supabase
     .from("project_contributors")
     .select(
       "id, user_id, invited_email, invitation_status, expires_at, project_id, role, project:projects(owner_id, title, slug)"
     )
     .eq("id", invitationId)
     .maybeSingle();
+
+  if (inviteRes.error && isMissingColumnError(inviteRes.error)) {
+    inviteRes = await supabase
+      .from("project_contributors")
+      .select(
+        "id, user_id, invited_email, invitation_status, project_id, role, project:projects(owner_id, title, slug)"
+      )
+      .eq("id", invitationId)
+      .maybeSingle() as typeof inviteRes;
+  }
+
+  type InviteLookupRow = {
+    id: string;
+    user_id: string | null;
+    invited_email: string | null;
+    invitation_status: string;
+    expires_at?: string | null;
+    project_id: string;
+    role: string;
+    project: { owner_id: string; title: string; slug: string } | Array<{ owner_id: string; title: string; slug: string }> | null;
+  };
+
+  let invite = (inviteRes.data as InviteLookupRow | null) ?? null;
+  let usedAdminFallback = false;
+
+  if (!invite && user.email) {
+    const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+    const admin = createAdminClientIfConfigured();
+    if (admin) {
+      const { data: profileRow } = await supabase
+        .from("profiles")
+        .select("is_suspended")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (!profileRow?.is_suspended) {
+        const adminRes = await admin
+          .from("project_contributors")
+          .select(
+            "id, user_id, invited_email, invitation_status, project_id, role, project:projects(owner_id, title, slug)"
+          )
+          .eq("id", invitationId)
+          .maybeSingle();
+        if (
+          adminRes.data &&
+          !adminRes.data.user_id &&
+          adminRes.data.invited_email &&
+          adminRes.data.invited_email.trim().toLowerCase() === user.email.trim().toLowerCase()
+        ) {
+          invite = adminRes.data as unknown as InviteLookupRow;
+          usedAdminFallback = true;
+        }
+      }
+    }
+  }
 
   if (!invite) {
     return { ok: false, error: "Invitation not found or you do not have permission to view it." };
@@ -538,16 +624,31 @@ export async function respondToInvitationAction(
     return { ok: false, error: "This invitation has expired." };
   }
 
-  const { error } = await supabase
-    .from("project_contributors")
-    .update({
-      user_id: user.id,
-      invitation_status: decision,
-      accepted_at: decision === "accepted" ? new Date().toISOString() : null,
-    })
-    .eq("id", invitationId);
+  const updatePayload = {
+    user_id: user.id,
+    invitation_status: decision,
+    accepted_at: decision === "accepted" ? new Date().toISOString() : null,
+  };
 
-  if (error) return { ok: false, error: error.message };
+  let updateError: { message: string } | null = null;
+  if (usedAdminFallback) {
+    const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+    const admin = createAdminClientIfConfigured();
+    if (!admin) return { ok: false, error: "Unable to verify invitation update." };
+    const res = await admin
+      .from("project_contributors")
+      .update(updatePayload)
+      .eq("id", invitationId);
+    updateError = res.error;
+  } else {
+    const res = await supabase
+      .from("project_contributors")
+      .update(updatePayload)
+      .eq("id", invitationId);
+    updateError = res.error;
+  }
+
+  if (updateError) return { ok: false, error: updateError.message };
 
   const proj = invite.project as unknown as {
     owner_id: string;

@@ -24,6 +24,7 @@ import {
   removeContributorAction,
   resendContributorInvitationEmailAction,
 } from "@/lib/actions/contributors";
+import { trackCollaborationInviteSent } from "@/lib/analytics/ga4";
 import type { ProjectContributor } from "@/lib/types";
 
 interface ContributorManagerProps {
@@ -74,6 +75,11 @@ export function ContributorManager({
       setError(res.error || "Unable to send invitation.");
       return;
     }
+
+    trackCollaborationInviteSent({
+      role,
+      deliveryStatus: res.emailStatus || "saved",
+    });
 
     setIdentifier("");
     setDescription("");
