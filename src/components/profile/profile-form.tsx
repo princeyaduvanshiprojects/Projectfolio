@@ -33,6 +33,9 @@ export function ProfileForm({ profile }: ProfileFormProps) {
   const [interestsText, setInterestsText] = React.useState((profile.interests || []).join(", "));
   const [githubUrl, setGithubUrl] = React.useState(profile.github_url || "");
   const [linkedinUrl, setLinkedinUrl] = React.useState(profile.linkedin_url || "");
+  const [instagramUrl, setInstagramUrl] = React.useState(profile.instagram_url || "");
+  const [twitterUrl, setTwitterUrl] = React.useState(profile.twitter_url || "");
+  const [youtubeUrl, setYoutubeUrl] = React.useState(profile.youtube_url || "");
   const [websiteUrl, setWebsiteUrl] = React.useState(profile.website_url || "");
   const [contactEmail, setContactEmail] = React.useState(profile.contact_email || "");
   const [whatsappNumber, setWhatsappNumber] = React.useState(profile.whatsapp_number || "");
@@ -60,6 +63,9 @@ export function ProfileForm({ profile }: ProfileFormProps) {
     interests: "Interests",
     github_url: "GitHub URL",
     linkedin_url: "LinkedIn URL",
+    instagram_url: "Instagram URL",
+    twitter_url: "X / Twitter URL",
+    youtube_url: "YouTube URL",
     website_url: "Personal website URL",
     contact_email: "Public collaboration email",
     whatsapp_number: "WhatsApp number or link",
@@ -104,6 +110,9 @@ export function ProfileForm({ profile }: ProfileFormProps) {
       interests: interestsText.split(",").map((s) => s.trim()).filter(Boolean),
       github_url: githubUrl,
       linkedin_url: linkedinUrl,
+      instagram_url: instagramUrl,
+      twitter_url: twitterUrl,
+      youtube_url: youtubeUrl,
       website_url: websiteUrl,
       contact_email: contactEmail,
       whatsapp_number: whatsappNumber,
@@ -464,23 +473,74 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                 <p className="mt-1 text-xs text-error">{getFieldError("linkedin_url")}</p>
               )}
             </div>
-          </div>
-          <div>
-            <Label htmlFor="prof-web">Personal website</Label>
-            <Input
-              id="prof-web"
-              type="url"
-              value={websiteUrl}
-              className={fieldErrClass("website_url")}
-              onChange={(e) => {
-                setWebsiteUrl(e.target.value);
-                clearFieldError("website_url");
-              }}
-              placeholder="https://yourdomain.dev"
-            />
-            {getFieldError("website_url") && (
-              <p className="mt-1 text-xs text-error">{getFieldError("website_url")}</p>
-            )}
+            <div>
+              <Label htmlFor="prof-ig">Instagram URL (optional)</Label>
+              <Input
+                id="prof-ig"
+                type="url"
+                value={instagramUrl}
+                className={fieldErrClass("instagram_url")}
+                onChange={(e) => {
+                  setInstagramUrl(e.target.value);
+                  clearFieldError("instagram_url");
+                }}
+                placeholder="https://instagram.com/username"
+              />
+              {getFieldError("instagram_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("instagram_url")}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="prof-x">X / Twitter URL (optional)</Label>
+              <Input
+                id="prof-x"
+                type="url"
+                value={twitterUrl}
+                className={fieldErrClass("twitter_url")}
+                onChange={(e) => {
+                  setTwitterUrl(e.target.value);
+                  clearFieldError("twitter_url");
+                }}
+                placeholder="https://x.com/username"
+              />
+              {getFieldError("twitter_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("twitter_url")}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="prof-yt">YouTube URL (optional)</Label>
+              <Input
+                id="prof-yt"
+                type="url"
+                value={youtubeUrl}
+                className={fieldErrClass("youtube_url")}
+                onChange={(e) => {
+                  setYoutubeUrl(e.target.value);
+                  clearFieldError("youtube_url");
+                }}
+                placeholder="https://youtube.com/@channel"
+              />
+              {getFieldError("youtube_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("youtube_url")}</p>
+              )}
+            </div>
+            <div>
+              <Label htmlFor="prof-web">Personal website</Label>
+              <Input
+                id="prof-web"
+                type="url"
+                value={websiteUrl}
+                className={fieldErrClass("website_url")}
+                onChange={(e) => {
+                  setWebsiteUrl(e.target.value);
+                  clearFieldError("website_url");
+                }}
+                placeholder="https://yourdomain.dev"
+              />
+              {getFieldError("website_url") && (
+                <p className="mt-1 text-xs text-error">{getFieldError("website_url")}</p>
+              )}
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <div>

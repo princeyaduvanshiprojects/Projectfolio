@@ -23,6 +23,9 @@ export interface Profile {
   github_url: string | null;
   linkedin_url: string | null;
   website_url: string | null;
+  instagram_url?: string | null;
+  twitter_url?: string | null;
+  youtube_url?: string | null;
   contact_email?: string | null;
   whatsapp_number?: string | null;
   visibility: ProfileVisibility;
@@ -140,6 +143,9 @@ export interface Project {
             | "github_url"
             | "linkedin_url"
             | "website_url"
+            | "instagram_url"
+            | "twitter_url"
+            | "youtube_url"
             | "contact_email"
             | "whatsapp_number"
           >

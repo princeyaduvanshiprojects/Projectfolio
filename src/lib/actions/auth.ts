@@ -494,30 +494,79 @@ export async function updateProfileAction(rawInput: unknown): Promise<ActionResu
     visibility: parsed.data.visibility,
   };
 
+  const contactPayload = {
+    contact_email: parsed.data.contact_email || null,
+    whatsapp_number: parsed.data.whatsapp_number || null,
+  };
+  const socialPayload = {
+    instagram_url: sanitizeUrl(parsed.data.instagram_url),
+    twitter_url: sanitizeUrl(parsed.data.twitter_url),
+    youtube_url: sanitizeUrl(parsed.data.youtube_url),
+  };
+
   let { error } = await supabase
     .from("profiles")
     .update({
       ...basePayload,
-      contact_email: parsed.data.contact_email || null,
-      whatsapp_number: parsed.data.whatsapp_number || null,
+      ...contactPayload,
+      ...socialPayload,
     })
     .eq("id", user.id);
 
-  // Gracefully support live databases where migration 0006 has not run yet
+  // Gracefully support live databases where migration 0006 and/or 0008 has not run yet
   if (error && (error.code === "PGRST204" || error.code === "42703")) {
-    const fallback = await supabase
+    let savedSocial = false;
+    let savedContact = false;
+
+    const tryContactOnly = await supabase
       .from("profiles")
-      .update(basePayload)
+      .update({ ...basePayload, ...contactPayload })
       .eq("id", user.id);
-    error = fallback.error;
-    if (!error && (parsed.data.contact_email || parsed.data.whatsapp_number)) {
-      revalidatePath("/dashboard", "layout");
-      revalidatePath(`/u/${parsed.data.username}`);
-      return {
-        ok: false,
-        error:
-          "Profile saved, but run supabase/migrations/0006_profile_contact_links.sql in Supabase to enable saving public Email and WhatsApp fields.",
-      };
+
+    if (!tryContactOnly.error) {
+      error = null;
+      savedContact = true;
+    } else if (tryContactOnly.error.code === "PGRST204" || tryContactOnly.error.code === "42703") {
+      const trySocialOnly = await supabase
+        .from("profiles")
+        .update({ ...basePayload, ...socialPayload })
+        .eq("id", user.id);
+
+      if (!trySocialOnly.error) {
+        error = null;
+        savedSocial = true;
+      } else if (trySocialOnly.error.code === "PGRST204" || trySocialOnly.error.code === "42703") {
+        const fallback = await supabase
+          .from("profiles")
+          .update(basePayload)
+          .eq("id", user.id);
+        error = fallback.error;
+      } else {
+        error = trySocialOnly.error;
+      }
+    } else {
+      error = tryContactOnly.error;
+    }
+
+    if (!error) {
+      const missingMigrations: string[] = [];
+      if (
+        !savedSocial &&
+        (socialPayload.instagram_url || socialPayload.twitter_url || socialPayload.youtube_url)
+      ) {
+        missingMigrations.push("0008_profile_social_links.sql (Instagram, X, YouTube)");
+      }
+      if (!savedContact && (contactPayload.contact_email || contactPayload.whatsapp_number)) {
+        missingMigrations.push("0006_profile_contact_links.sql (Email, WhatsApp)");
+      }
+      if (missingMigrations.length > 0) {
+        revalidatePath("/dashboard", "layout");
+        revalidatePath(`/u/${parsed.data.username}`);
+        return {
+          ok: false,
+          error: `Profile saved, but run supabase/migrations/${missingMigrations.join(" and ")} in Supabase to enable saving those fields.`,
+        };
+      }
     }
   }
 

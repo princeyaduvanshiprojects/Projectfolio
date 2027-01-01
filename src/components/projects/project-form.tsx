@@ -2,22 +2,45 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, Eye, Loader2, Save, Send } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  Loader2,
+  Save,
+  Send,
+  Trash2,
+  UserPlus,
+} from "lucide-react";
+import Link from "next/link";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Input, Label, Select, Textarea } from "@/components/ui/input";
+import { Badge } from "@/components/ui/badge";
 import { ImageUpload } from "./image-upload";
 import { MultiImageUpload, type ReferenceImageItem } from "./multi-image-upload";
 import { ProjectGallery } from "./project-gallery";
 import { VideoUpload } from "./video-upload";
 import {
+  CONTRIBUTOR_ROLES,
   PROJECT_STATUSES,
   PROJECT_TYPES,
   PROJECT_VISIBILITIES,
 } from "@/lib/constants";
 import { createProjectAction, updateProjectAction } from "@/lib/actions/projects";
-import { trackProjectCreate, trackProjectSubmit } from "@/lib/analytics/ga4";
-import { slugify } from "@/lib/utils";
+import { inviteContributorAction } from "@/lib/actions/contributors";
+import {
+  trackCollaborationInviteSent,
+  trackProjectCreate,
+  trackProjectSubmit,
+} from "@/lib/analytics/ga4";
 import type { Category, Project, Technology } from "@/lib/types";
+
+interface PendingCollaboratorInvite {
+  id: string;
+  identifier: string;
+  role: string;
+  contribution_description: string;
+}
 
 interface ProjectFormProps {
   mode: "create" | "edit";
@@ -36,7 +59,6 @@ export function ProjectForm({
 }: ProjectFormProps) {
   const router = useRouter();
   const [title, setTitle] = React.useState(initialProject?.title || "");
-  const [slug, setSlug] = React.useState(initialProject?.slug || "");
   const [tagline, setTagline] = React.useState(initialProject?.tagline || "");
   const [description, setDescription] = React.useState(initialProject?.description || "");
   const [problemStatement, setProblemStatement] = React.useState(initialProject?.problem_statement || "");
@@ -74,15 +96,28 @@ export function ProjectForm({
   );
   const [previewMode, setPreviewMode] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
-  const [submitState, setSubmitState] = React.useState<"idle" | "draft" | "publish" | "redirecting">("idle");
+  const [submitState, setSubmitState] = React.useState<"idle" | "draft" | "publish" | "inviting" | "redirecting">("idle");
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [savedMsg, setSavedMsg] = React.useState<string | null>(null);
   const errorRef = React.useRef<HTMLDivElement>(null);
 
+  // Collaborator invites (queued while creating a new project, sent on save/publish)
+  const [pendingInvites, setPendingInvites] = React.useState<PendingCollaboratorInvite[]>([]);
+  const [collabIdentifier, setCollabIdentifier] = React.useState("");
+  const [collabRole, setCollabRole] = React.useState<string>(CONTRIBUTOR_ROLES[1]);
+  const [collabDescription, setCollabDescription] = React.useState("");
+  const [collabError, setCollabError] = React.useState<string | null>(null);
+  const [createdResult, setCreatedResult] = React.useState<{
+    id: string;
+    slug: string;
+    isDraft: boolean;
+    sentCount: number;
+    issues: Array<{ identifier: string; message: string }>;
+  } | null>(null);
+
   const FIELD_LABELS: Record<string, string> = {
     title: "Project title",
-    slug: "URL slug",
     tagline: "Short tagline",
     description: "Project overview",
     cover_image_url: "Cover image URL",
@@ -117,11 +152,68 @@ export function ProjectForm({
     );
   }
 
+  function validatePendingCollaborator(
+    identifierRaw: string,
+    descRaw: string
+  ): { ok: true; identifier: string; description: string } | { ok: false; error: string } {
+    const trimmedId = identifierRaw.trim();
+    const cleaned = trimmedId.replace(/^@/, "");
+    if (cleaned.length < 2) {
+      return { ok: false, error: "Enter a collaborator username or email." };
+    }
+    if (cleaned.includes("@")) {
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleaned)) {
+        return { ok: false, error: "Invalid email." };
+      }
+    } else if (!/^[a-z0-9_.-]{2,32}$/i.test(cleaned)) {
+      return { ok: false, error: "Enter a valid email address or username." };
+    }
+    const trimmedDesc = descRaw.trim();
+    if (trimmedDesc.length < 5) {
+      return { ok: false, error: "Describe their contribution (at least 5 characters)." };
+    }
+    return { ok: true, identifier: trimmedId, description: trimmedDesc };
+  }
+
+  function handleAddPendingInvite() {
+    setCollabError(null);
+    const check = validatePendingCollaborator(collabIdentifier, collabDescription);
+    if (!check.ok) {
+      setCollabError(check.error);
+      return;
+    }
+    const normalizedKey = check.identifier.replace(/^@/, "").toLowerCase();
+    if (
+      pendingInvites.some(
+        (item) => item.identifier.replace(/^@/, "").toLowerCase() === normalizedKey
+      )
+    ) {
+      setCollabError("This collaborator is already in your invite list.");
+      return;
+    }
+    setPendingInvites((prev) => [
+      ...prev,
+      {
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        identifier: check.identifier,
+        role: collabRole,
+        contribution_description: check.description,
+      },
+    ]);
+    setCollabIdentifier("");
+    setCollabDescription("");
+  }
+
+  function handleRemovePendingInvite(id: string) {
+    setPendingInvites((prev) => prev.filter((item) => item.id !== id));
+  }
+
   async function submitProject(isDraft: boolean) {
     if (loading) return;
     setError(null);
     setFieldErrors({});
     setSavedMsg(null);
+    setCollabError(null);
 
     // Instant client-side checks to avoid wasted server round-trips
     const trimmedTitle = title.trim();
@@ -146,12 +238,38 @@ export function ProjectForm({
       return;
     }
 
+    // Include any collaborator currently typed in the input fields (even if user didn't click Add yet)
+    const invitesToSend: PendingCollaboratorInvite[] = [...pendingInvites];
+    if (mode === "create" && collabIdentifier.trim()) {
+      const check = validatePendingCollaborator(collabIdentifier, collabDescription);
+      if (!check.ok) {
+        setCollabError(check.error);
+        setError(`Collaborator invite: ${check.error}`);
+        requestAnimationFrame(() => {
+          errorRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        });
+        return;
+      }
+      const normalizedKey = check.identifier.replace(/^@/, "").toLowerCase();
+      if (
+        !invitesToSend.some(
+          (item) => item.identifier.replace(/^@/, "").toLowerCase() === normalizedKey
+        )
+      ) {
+        invitesToSend.push({
+          id: "inline",
+          identifier: check.identifier,
+          role: collabRole,
+          contribution_description: check.description,
+        });
+      }
+    }
+
     setLoading(true);
     setSubmitState(isDraft ? "draft" : "publish");
 
     const payload = {
       title: trimmedTitle,
-      slug: slug ? slugify(slug) : undefined,
       tagline: trimmedTagline,
       description: trimmedDescription,
       problem_statement: problemStatement,
@@ -212,10 +330,62 @@ export function ProjectForm({
     }
 
     if (mode === "create" && res.data) {
-      setSubmitState("redirecting");
       const target = isDraft
         ? `/dashboard/projects/${res.data.id}/edit`
         : `/projects/${res.data.slug}`;
+
+      if (invitesToSend.length > 0) {
+        setSubmitState("inviting");
+        let sentCount = 0;
+        const issues: Array<{ identifier: string; message: string }> = [];
+
+        for (const invite of invitesToSend) {
+          const inviteRes = await inviteContributorAction({
+            project_id: res.data.id,
+            identifier: invite.identifier,
+            role: invite.role,
+            contribution_description: invite.contribution_description,
+          });
+          if (!inviteRes.ok) {
+            issues.push({
+              identifier: invite.identifier,
+              message: inviteRes.error || "Unable to send invitation.",
+            });
+          } else {
+            sentCount += 1;
+            trackCollaborationInviteSent({
+              role: invite.role,
+              deliveryStatus: inviteRes.emailStatus || "saved",
+            });
+            if (inviteRes.emailStatus === "failed" || inviteRes.emailStatus === "not_configured") {
+              issues.push({
+                identifier: invite.identifier,
+                message: `Invitation saved, but email delivery failed${
+                  inviteRes.emailError ? `: ${inviteRes.emailError}` : "."
+                }`,
+              });
+            }
+          }
+        }
+
+        if (issues.length > 0) {
+          setLoading(false);
+          setSubmitState("idle");
+          setPendingInvites([]);
+          setCollabIdentifier("");
+          setCollabDescription("");
+          setCreatedResult({
+            id: res.data.id,
+            slug: res.data.slug,
+            isDraft,
+            sentCount,
+            issues,
+          });
+          return;
+        }
+      }
+
+      setSubmitState("redirecting");
       router.push(target);
       return;
     }
@@ -223,6 +393,51 @@ export function ProjectForm({
     setLoading(false);
     setSubmitState("idle");
     setSavedMsg(isDraft ? "Draft saved." : "Project published and updated.");
+  }
+
+  if (createdResult) {
+    return (
+      <section className="rounded-xl border border-border-main bg-bg-card p-6 space-y-5">
+        <div className="flex items-start gap-3">
+          <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-success" />
+          <div className="space-y-1">
+            <h2 className="text-lg font-semibold text-text-main">
+              {createdResult.isDraft ? "Draft saved" : "Project published"}
+            </h2>
+            <p className="text-sm text-text-muted">
+              {createdResult.sentCount > 0
+                ? `${createdResult.sentCount} collaborator ${
+                    createdResult.sentCount === 1 ? "invitation" : "invitations"
+                  } processed, with a few items to review below.`
+                : "Your project was created, but some collaborator invitations need attention."}
+            </p>
+          </div>
+        </div>
+        <ul className="space-y-2 rounded-lg border border-warning/30 bg-warning/10 p-4 text-sm text-warning">
+          {createdResult.issues.map((issue, idx) => (
+            <li key={`${issue.identifier}-${idx}`}>
+              <strong className="font-medium">{issue.identifier}:</strong> {issue.message}
+            </li>
+          ))}
+        </ul>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/dashboard/projects/${createdResult.id}/edit`}
+            className={buttonClasses("primary", "sm")}
+          >
+            Manage Collaborators
+          </Link>
+          {!createdResult.isDraft && (
+            <Link
+              href={`/projects/${createdResult.slug}`}
+              className={buttonClasses("outline", "sm")}
+            >
+              View Project
+            </Link>
+          )}
+        </div>
+      </section>
+    );
   }
 
   if (previewMode) {
@@ -307,40 +522,22 @@ export function ProjectForm({
           <p className="text-xs text-text-muted">GitHub repositories and live demos are completely optional.</p>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="proj-title">Project title *</Label>
-            <Input
-              id="proj-title"
-              required
-              value={title}
-              className={fieldErrClass("title")}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                clearFieldError("title");
-              }}
-              placeholder="PulmoAI — Lung Opacity Classifier"
-            />
-            {getFieldError("title") && (
-              <p className="mt-1 text-xs text-error">{getFieldError("title")}</p>
-            )}
-          </div>
-          <div>
-            <Label htmlFor="proj-slug">URL slug (optional)</Label>
-            <Input
-              id="proj-slug"
-              value={slug}
-              className={fieldErrClass("slug")}
-              onChange={(e) => {
-                setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
-                clearFieldError("slug");
-              }}
-              placeholder={slugify(title) || "pulmo-ai-classifier"}
-            />
-            {getFieldError("slug") && (
-              <p className="mt-1 text-xs text-error">{getFieldError("slug")}</p>
-            )}
-          </div>
+        <div>
+          <Label htmlFor="proj-title">Project title *</Label>
+          <Input
+            id="proj-title"
+            required
+            value={title}
+            className={fieldErrClass("title")}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              clearFieldError("title");
+            }}
+            placeholder="PulmoAI — Lung Opacity Classifier"
+          />
+          {getFieldError("title") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("title")}</p>
+          )}
         </div>
 
         <div>
@@ -358,25 +555,6 @@ export function ProjectForm({
           />
           {getFieldError("tagline") && (
             <p className="mt-1 text-xs text-error">{getFieldError("tagline")}</p>
-          )}
-        </div>
-
-        <div>
-          <Label htmlFor="proj-desc">Project overview / description *</Label>
-          <Textarea
-            id="proj-desc"
-            required
-            rows={5}
-            value={description}
-            className={fieldErrClass("description")}
-            onChange={(e) => {
-              setDescription(e.target.value);
-              clearFieldError("description");
-            }}
-            placeholder="Describe what you built, why it matters, and the core outcomes..."
-          />
-          {getFieldError("description") && (
-            <p className="mt-1 text-xs text-error">{getFieldError("description")}</p>
           )}
         </div>
 
@@ -416,6 +594,21 @@ export function ProjectForm({
           />
           {getFieldError("gallery_urls") && (
             <p className="mt-2 text-xs text-error">{getFieldError("gallery_urls")}</p>
+          )}
+        </div>
+
+        <div className="border-t border-border-subtle pt-5">
+          <Label>Hardware / Project Demo Video (optional)</Label>
+          <VideoUpload
+            userId={userId}
+            value={videoUrl}
+            onChange={(val) => {
+              setVideoUrl(val);
+              clearFieldError("video_url");
+            }}
+          />
+          {getFieldError("video_url") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("video_url")}</p>
           )}
         </div>
       </section>
@@ -507,6 +700,24 @@ export function ProjectForm({
       {/* Problem & Solution */}
       <section className="rounded-xl border border-border-main bg-bg-card p-6 space-y-4">
         <h2 className="text-base font-semibold text-text-main">Problem, Solution &amp; Architecture</h2>
+        <div>
+          <Label htmlFor="proj-desc">Project overview / description *</Label>
+          <Textarea
+            id="proj-desc"
+            required
+            rows={5}
+            value={description}
+            className={fieldErrClass("description")}
+            onChange={(e) => {
+              setDescription(e.target.value);
+              clearFieldError("description");
+            }}
+            placeholder="Describe what you built, why it matters, and the core outcomes..."
+          />
+          {getFieldError("description") && (
+            <p className="mt-1 text-xs text-error">{getFieldError("description")}</p>
+          )}
+        </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <Label htmlFor="proj-problem">Problem statement</Label>
@@ -619,16 +830,118 @@ export function ProjectForm({
             <Label htmlFor="proj-paper">Research paper URL</Label>
             <Input id="proj-paper" type="url" value={paperUrl} onChange={(e) => setPaperUrl(e.target.value)} placeholder="https://arxiv.org/..." />
           </div>
-          <div className="sm:col-span-2">
-            <Label>Hardware / Project Demo Video (optional)</Label>
-            <VideoUpload
-              userId={userId}
-              value={videoUrl}
-              onChange={setVideoUrl}
-            />
-          </div>
         </div>
       </section>
+
+      {/* Collaborator Invitations (at bottom while adding a project) */}
+      {mode === "create" && (
+        <section className="rounded-xl border border-border-main bg-bg-card p-6 space-y-5">
+          <div>
+            <h2 className="text-base font-semibold text-text-main">
+              Invite Collaborators (Optional)
+            </h2>
+            <p className="mt-0.5 text-xs text-text-muted">
+              Add teammates by username or email. Invitations are sent automatically right after your project is saved or published.
+            </p>
+          </div>
+
+          {collabError && (
+            <div
+              role="alert"
+              className="flex items-start gap-2 rounded-lg border border-error/30 bg-error/10 p-3 text-sm text-error"
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{collabError}</span>
+            </div>
+          )}
+
+          <div className="space-y-4 rounded-xl border border-border-subtle bg-bg-secondary/50 p-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="new-contrib-id">Collaborator username or email</Label>
+                <Input
+                  id="new-contrib-id"
+                  value={collabIdentifier}
+                  onChange={(e) => {
+                    setCollabIdentifier(e.target.value);
+                    if (collabError) setCollabError(null);
+                  }}
+                  placeholder="@aarav-dev or email@example.com"
+                />
+              </div>
+              <div>
+                <Label htmlFor="new-contrib-role">Contributor role</Label>
+                <Select
+                  id="new-contrib-role"
+                  value={collabRole}
+                  onChange={(e) => setCollabRole(e.target.value)}
+                >
+                  {CONTRIBUTOR_ROLES.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+            </div>
+            <div>
+              <Label htmlFor="new-contrib-desc">Contribution description</Label>
+              <Textarea
+                id="new-contrib-desc"
+                rows={2}
+                value={collabDescription}
+                onChange={(e) => {
+                  setCollabDescription(e.target.value);
+                  if (collabError) setCollabError(null);
+                }}
+                placeholder="e.g., Designed the PCB layout and wrote ESP32 MQTT firmware."
+              />
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={handleAddPendingInvite}
+            >
+              <UserPlus className="h-4 w-4" />
+              Add Collaborator Invite
+            </Button>
+          </div>
+
+          {pendingInvites.length > 0 && (
+            <div className="divide-y divide-border-subtle rounded-xl border border-border-subtle">
+              {pendingInvites.map((invite) => (
+                <div
+                  key={invite.id}
+                  className="flex items-center justify-between gap-3 p-4"
+                >
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate text-sm font-medium text-text-main">
+                        {invite.identifier}
+                      </p>
+                      <Badge variant="sky">{invite.role}</Badge>
+                      <Badge variant="warning">Sends on save</Badge>
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-text-muted">
+                      {invite.contribution_description}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Remove collaborator invite"
+                    onClick={() => handleRemovePendingInvite(invite.id)}
+                  >
+                    <Trash2 className="h-4 w-4 text-text-subtle hover:text-error" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* Action Bar */}
       <div className="sticky bottom-4 z-20 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border-main bg-bg-card/95 p-4 shadow-xl backdrop-blur-md">
@@ -654,7 +967,11 @@ export function ProjectForm({
             {loading && submitState !== "draft" ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                {submitState === "redirecting" ? "Opening project..." : "Publishing..."}
+                {submitState === "inviting"
+                  ? "Sending invites..."
+                  : submitState === "redirecting"
+                  ? "Opening project..."
+                  : "Publishing..."}
               </>
             ) : (
               <>

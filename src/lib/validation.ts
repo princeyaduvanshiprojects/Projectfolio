@@ -101,6 +101,9 @@ export const profileUpdateSchema = z.object({
   github_url: optionalUrlSchema,
   linkedin_url: optionalUrlSchema,
   website_url: optionalUrlSchema,
+  instagram_url: optionalUrlSchema,
+  twitter_url: optionalUrlSchema,
+  youtube_url: optionalUrlSchema,
   contact_email: z
     .string()
     .trim()

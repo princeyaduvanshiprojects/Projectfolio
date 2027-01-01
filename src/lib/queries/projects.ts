@@ -315,18 +315,33 @@ export async function getProjectBySlug(slug: string, currentUserId?: string | nu
     project.user_has_liked = Boolean(likedRes.data);
     project.user_has_bookmarked = Boolean(bookmarkedRes.data);
 
-    // Safely load optional collaboration contact columns if migration 0006 is applied
+    // Safely load optional contact (0006) and social (0008) columns independently
     if (project.owner) {
-      const contactRes = await supabase
-        .from("profiles")
-        .select("contact_email, whatsapp_number")
-        .eq("id", project.owner_id)
-        .maybeSingle();
+      const [contactRes, socialRes] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("contact_email, whatsapp_number")
+          .eq("id", project.owner_id)
+          .maybeSingle(),
+        supabase
+          .from("profiles")
+          .select("instagram_url, twitter_url, youtube_url")
+          .eq("id", project.owner_id)
+          .maybeSingle(),
+      ]);
       if (!contactRes.error && contactRes.data) {
         project.owner.contact_email =
           (contactRes.data as { contact_email?: string | null }).contact_email ?? null;
         project.owner.whatsapp_number =
           (contactRes.data as { whatsapp_number?: string | null }).whatsapp_number ?? null;
+      }
+      if (!socialRes.error && socialRes.data) {
+        project.owner.instagram_url =
+          (socialRes.data as { instagram_url?: string | null }).instagram_url ?? null;
+        project.owner.twitter_url =
+          (socialRes.data as { twitter_url?: string | null }).twitter_url ?? null;
+        project.owner.youtube_url =
+          (socialRes.data as { youtube_url?: string | null }).youtube_url ?? null;
       }
     }
 
