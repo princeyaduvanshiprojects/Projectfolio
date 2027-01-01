@@ -19,7 +19,7 @@ export default function AuthLayout({
         <div className="space-y-8">
           <div className="space-y-3">
             <p className="text-xs font-semibold uppercase tracking-widest text-accent-sky">
-              For Engineering &amp; Tech Students
+              For Builders &amp; Creators
             </p>
             <h2 className="text-3xl font-bold tracking-tight text-text-main leading-tight">
               Projects speak louder than profiles.

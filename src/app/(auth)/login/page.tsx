@@ -204,7 +204,7 @@ function LoginFormInner() {
             href={searchParams.get("next") ? `/signup?next=${encodeURIComponent(next)}` : "/signup"}
             className="font-medium text-accent hover:text-accent-hover"
           >
-            Create a student account
+            Create an account
           </Link>
         </p>
         <p className="text-xs">

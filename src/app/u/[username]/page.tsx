@@ -24,7 +24,7 @@ import { formatCompactNumber, formatDate } from "@/lib/utils";
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
-  return { title: `@${username} — Student Profile` };
+  return { title: `@${username} — Profile` };
 }
 
 export default async function StudentProfilePage({
@@ -51,7 +51,7 @@ export default async function StudentProfilePage({
           <EmptyState
             icon={Lock}
             title="This profile is private"
-            description="This student has set their profile visibility to private. Only they can view their full profile."
+            description="This user has set their profile visibility to private. Only they can view their full profile."
             action={
               <Link href="/explore" className={buttonClasses("primary", "sm")}>
                 Explore Public Projects
@@ -202,8 +202,8 @@ export default async function StudentProfilePage({
               title="No published projects yet"
               description={
                 isOwner
-                  ? "Publish your first academic, hackathon, or personal build to showcase it here."
-                  : "This student hasn't published any public projects yet."
+                  ? "Publish your first project or build to showcase it here."
+                  : "This creator hasn't published any public projects yet."
               }
             />
           ) : (
@@ -224,7 +224,7 @@ export default async function StudentProfilePage({
             <EmptyState
               icon={Users}
               title="No accepted team contributions yet"
-              description="Verified contributor roles appear here once a student accepts a project invitation."
+              description="Verified contributor roles appear here once a contributor accepts a project invitation."
             />
           ) : (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

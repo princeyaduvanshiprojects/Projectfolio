@@ -86,7 +86,7 @@ export function OnboardingForm({
       <div className="flex items-center gap-2 rounded-lg border border-accent-sky/25 bg-accent-sky/10 p-3 text-xs text-accent-sky">
         <GraduationCap className="h-4 w-4 shrink-0" />
         <span>
-          ProjectFolio is built exclusively for engineering and technology students.
+          Complete your profile so collaborators and reviewers can discover your background and builds.
         </span>
       </div>
 
@@ -106,7 +106,11 @@ export function OnboardingForm({
           className="flex items-center gap-2.5 rounded-lg border border-success/30 bg-success/10 p-3 text-sm text-success"
         >
           <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>Profile saved! Taking you to your dashboard...</span>
+          <span>
+            {nextPath !== "/dashboard"
+              ? "Profile saved! Continuing..."
+              : "Profile saved! Taking you to your dashboard..."}
+          </span>
         </div>
       )}
 
@@ -259,7 +263,7 @@ export function OnboardingForm({
             className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
           />
           <span>
-            I declare that the academic information above is accurate and accept the ProjectFolio Terms &amp; Community Guidelines.
+            I confirm that the profile information above is accurate and accept the ProjectFolio Terms &amp; Community Guidelines.
           </span>
         </label>
         {fieldErrors.accept_terms?.[0] && (

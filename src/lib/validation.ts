@@ -80,7 +80,7 @@ export const onboardingSchema = z.object({
   location: z.string().trim().max(100).optional().or(z.literal("")),
   skills: z.string().trim().max(400).optional().or(z.literal("")),
   accept_terms: z.boolean().refine((v) => v === true, {
-    message: "Please confirm your student eligibility and accept terms",
+    message: "Please accept the terms and community guidelines",
   }),
 });
 
@@ -195,9 +195,24 @@ export const projectSchema = z.object({
     .default([]),
 });
 
+const INVITE_EMAIL_SCHEMA = z.string().trim().email("Invalid email");
+
 export const contributorInviteSchema = z.object({
   project_id: z.string().uuid(),
-  identifier: z.string().trim().min(2, "Enter a student username or email"),
+  identifier: z
+    .string()
+    .trim()
+    .min(2, "Enter a username or email")
+    .refine(
+      (val) => {
+        const cleaned = val.replace(/^@/, "");
+        if (cleaned.includes("@")) {
+          return INVITE_EMAIL_SCHEMA.safeParse(cleaned).success;
+        }
+        return /^[a-z0-9_.-]{2,32}$/i.test(cleaned);
+      },
+      { message: "Enter a valid email address or username" }
+    ),
   role: z.string().trim().min(2, "Select a role").max(80),
   contribution_description: z.string().trim().min(5, "Describe their contribution").max(500),
 });

@@ -99,7 +99,7 @@ export function Footer() {
             <Logo size="lg" />
             <p className="max-w-sm text-sm text-text-muted leading-relaxed">
               Build. Showcase. Get Discovered. A dedicated project discovery and
-              contributor recognition ecosystem for engineering and technology students.
+              contributor recognition ecosystem for builders and technology creators.
             </p>
             <div className="flex items-center gap-3">
               <a
@@ -202,7 +202,7 @@ export function Footer() {
         </div>
 
         <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-border-subtle pt-6 text-xs text-text-subtle sm:flex-row">
-          <p>© {new Date().getFullYear()} ProjectFolio. Built for engineering and technology students.</p>
+          <p>© {new Date().getFullYear()} ProjectFolio. Built for builders and technology creators.</p>
           <p>Projects speak louder than profiles.</p>
         </div>
       </div>

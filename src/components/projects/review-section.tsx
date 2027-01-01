@@ -131,7 +131,7 @@ export function ReviewSection({
         <div>
           <h2 className="text-xl font-bold text-text-main">Reviews &amp; Feedback</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Technical and community evaluations represent student opinions, not independent certifications.
+            Technical and community evaluations represent peer opinions, not independent certifications.
           </p>
         </div>
 
@@ -185,7 +185,7 @@ export function ReviewSection({
       {!currentUserId ? (
         <div className="rounded-xl border border-border-subtle bg-bg-secondary/60 p-4 flex items-center justify-between gap-4">
           <p className="text-sm text-text-muted">
-            Sign in as a student to submit a structured {activeTab} review.
+            Sign in to submit a structured {activeTab} review.
           </p>
           <Link href="/login" className={buttonClasses("primary", "sm")}>
             Log In
@@ -258,7 +258,7 @@ export function ReviewSection({
       {/* Existing Reviews */}
       {visibleReviews.length === 0 ? (
         <p className="py-6 text-center text-sm text-text-muted">
-          No {activeTab} reviews yet. Be the first student to share thoughtful feedback.
+          No {activeTab} reviews yet. Be the first to share thoughtful feedback.
         </p>
       ) : (
         <div className="space-y-4">
@@ -279,10 +279,10 @@ export function ReviewSection({
                       href={review.reviewer ? `/u/${review.reviewer.username}` : "#"}
                       className="text-sm font-semibold text-text-main hover:text-accent"
                     >
-                      {review.reviewer?.full_name || "Student Reviewer"}
+                      {review.reviewer?.full_name || "Community Reviewer"}
                     </Link>
                     <p className="text-xs text-text-subtle">
-                      {review.reviewer?.institution || `@${review.reviewer?.username || "student"}`} ·{" "}
+                      {review.reviewer?.institution || `@${review.reviewer?.username || "member"}`} ·{" "}
                       {formatDate(review.created_at)}
                     </p>
                   </div>

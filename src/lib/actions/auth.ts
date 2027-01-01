@@ -391,7 +391,7 @@ export async function completeOnboardingAction(rawInput: unknown): Promise<Actio
       return {
         ok: false,
         error:
-          "Your student profile record could not be initialized automatically. Please try signing in again or contact support.",
+          "Your profile record could not be initialized automatically. Please try signing in again or contact support.",
       };
     }
 
@@ -445,7 +445,7 @@ export async function completeOnboardingAction(rawInput: unknown): Promise<Actio
   if (!updated) {
     return {
       ok: false,
-      error: "Could not save your student profile. Please refresh and try again.",
+      error: "Could not save your profile. Please refresh and try again.",
     };
   }
 

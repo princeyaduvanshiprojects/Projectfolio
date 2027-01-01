@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { OnboardingForm } from "./onboarding-form";
 
 export const metadata = {
-  title: "Student Onboarding",
+  title: "Complete Your Profile",
 };
 
 export default async function OnboardingPage({
@@ -75,10 +75,10 @@ export default async function OnboardingPage({
     <div className="space-y-6 rounded-2xl border border-border-main bg-bg-card/85 p-6 shadow-xl shadow-black/20 backdrop-blur-sm sm:p-8">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-text-main">
-          Complete your student profile
+          Complete Your Profile
         </h1>
         <p className="mt-1.5 text-sm text-text-muted">
-          Choose your unique username and tell the community what you study and build.
+          Choose your unique username and tell the community what you work on and build.
         </p>
       </div>
       <OnboardingForm

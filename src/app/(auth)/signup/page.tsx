@@ -232,7 +232,7 @@ function SignupFormInner() {
               className="mt-0.5 h-4 w-4 rounded border-border-main accent-accent"
             />
             <span>
-              I am studying or graduated from an engineering/technology program and agree to the{" "}
+              I agree to the{" "}
               <Link href="/terms" className="text-accent hover:underline">
                 Terms
               </Link>{" "}
@@ -261,7 +261,7 @@ function SignupFormInner() {
             </>
           ) : (
             <>
-              Create Student Account
+              Create Account
               <ArrowRight className="h-4 w-4" />
             </>
           )}

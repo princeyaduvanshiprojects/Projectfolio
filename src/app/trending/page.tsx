@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export const metadata = {
   title: "Trending Projects Leaderboard",
   description:
-    "Discover top student engineering and technology projects ranked fairly by verified engagement, peer reviews, and freshness.",
+    "Discover top engineering and technology projects ranked fairly by verified engagement, peer reviews, and freshness.",
 };
 
 export default async function TrendingPage({

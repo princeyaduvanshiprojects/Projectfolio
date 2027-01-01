@@ -8,9 +8,9 @@ import { getCategories, getTechnologies, searchProjects } from "@/lib/queries/pr
 import { filterPreviewProjects } from "@/lib/showcase-previews";
 
 export const metadata = {
-  title: "Explore Student Projects",
+  title: "Explore Projects",
   description:
-    "Discover engineering and technology student projects by category, tech stack, type, and status.",
+    "Discover technology, software, AI, and hardware projects by category, tech stack, type, and status.",
 };
 
 export default async function ExplorePage({

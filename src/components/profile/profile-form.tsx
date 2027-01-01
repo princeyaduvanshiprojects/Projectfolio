@@ -264,7 +264,7 @@ export function ProfileForm({ profile }: ProfileFormProps) {
                   setBio(e.target.value);
                   clearFieldError("bio");
                 }}
-                placeholder="Tell fellow students what you're studying, building, and researching."
+                placeholder="Tell fellow builders what you're working on, learning, and researching."
               />
               {getFieldError("bio") && (
                 <p className="mt-1 text-xs text-error">{getFieldError("bio")}</p>

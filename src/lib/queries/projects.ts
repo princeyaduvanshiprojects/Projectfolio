@@ -263,7 +263,7 @@ export async function getProjectBySlug(slug: string, currentUserId?: string | nu
       supabase
         .from("project_contributors")
         .select(
-          "*, profile:profiles!project_contributors_user_id_fkey(id, username, full_name, avatar_url, headline, institution)"
+          "id, project_id, user_id, role, contribution_description, invitation_status, invited_by, invited_at, accepted_at, profile:profiles!project_contributors_user_id_fkey(id, username, full_name, avatar_url, headline, institution)"
         )
         .eq("project_id", project.id)
         .order("accepted_at", { ascending: false, nullsFirst: false }),
@@ -311,7 +311,7 @@ export async function getProjectBySlug(slug: string, currentUserId?: string | nu
     ]);
 
     project.media = (media || []) as Project["media"];
-    project.contributors = (contributors || []) as Project["contributors"];
+    project.contributors = (contributors || []) as unknown as Project["contributors"];
     project.user_has_liked = Boolean(likedRes.data);
     project.user_has_bookmarked = Boolean(bookmarkedRes.data);
 

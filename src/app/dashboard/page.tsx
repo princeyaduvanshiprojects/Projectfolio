@@ -20,7 +20,7 @@ export const metadata = {
 };
 
 export default async function DashboardPage() {
-  const { userId, profile, supabaseConfigured } = await getCurrentUserAndProfile();
+  const { userId, email, profile, supabaseConfigured } = await getCurrentUserAndProfile();
 
   const projects = userId ? await getUserProjects(userId) : [];
   let acceptedContribs = 0;
@@ -29,7 +29,7 @@ export default async function DashboardPage() {
 
   if (supabaseConfigured && userId) {
     const supabase = await createClient();
-    const [aRes, pRes, bRes] = await Promise.all([
+    const [aRes, pUserRes, pEmailRes, bRes] = await Promise.all([
       supabase
         .from("project_contributors")
         .select("id", { count: "exact", head: true })
@@ -40,13 +40,21 @@ export default async function DashboardPage() {
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId)
         .eq("invitation_status", "pending"),
+      email
+        ? supabase
+            .from("project_contributors")
+            .select("id", { count: "exact", head: true })
+            .is("user_id", null)
+            .ilike("invited_email", email.trim().toLowerCase())
+            .eq("invitation_status", "pending")
+        : Promise.resolve({ count: 0 }),
       supabase
         .from("bookmarks")
         .select("id", { count: "exact", head: true })
         .eq("user_id", userId),
     ]);
     acceptedContribs = aRes.count ?? 0;
-    pendingInvites = pRes.count ?? 0;
+    pendingInvites = (pUserRes.count ?? 0) + (pEmailRes.count ?? 0);
     bookmarksCount = bRes.count ?? 0;
   }
 

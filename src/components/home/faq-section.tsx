@@ -18,11 +18,11 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "what-is-projectfolio",
     question: "What is ProjectFolio?",
     plainAnswer:
-      "ProjectFolio is a dedicated project discovery, showcase, and contributor recognition platform where engineering students and technology enthusiasts publish real work, explore what others are building, and earn fair credit for their technical contributions.",
+      "ProjectFolio is a dedicated project discovery, showcase, and contributor recognition platform where developers, engineers, students, and technology enthusiasts publish real work, explore what others are building, and earn fair credit for their technical contributions.",
     answer: (
       <>
         ProjectFolio is a dedicated project discovery, showcase, and contributor recognition
-        platform where engineering students and technology enthusiasts publish real work,
+        platform where developers, engineers, students, and technology enthusiasts publish real work,
         explore what others are building, and earn fair credit for their technical
         contributions. Our motto is <strong>Build. Showcase. Get Discovered.</strong>
       </>
@@ -32,13 +32,11 @@ const FAQ_ITEMS: FaqItem[] = [
     id: "who-can-use",
     question: "Who can use ProjectFolio?",
     plainAnswer:
-      "ProjectFolio is built for current and former students of engineering and technology programs—including B.Tech, B.E., M.Tech, M.E., Diploma, BCA, MCA, and B.Sc. CS/IT/Data Science/AI/Cybersecurity—as well as alumni and technology enthusiasts who follow our Community Guidelines.",
+      "ProjectFolio is open to everyone building projects—including independent developers, engineers, designers, researchers, hobbyists, and students—who follow our Community Guidelines.",
     answer: (
       <>
-        ProjectFolio is built for current and former students of engineering and technology
-        programs—including B.Tech, B.E., M.Tech, M.E., Diploma, BCA, MCA, and B.Sc. CS, IT,
-        Data Science, AI, and Cybersecurity—as well as alumni and technology enthusiasts who
-        follow our{" "}
+        ProjectFolio is open to everyone building projects—including independent developers,
+        engineers, designers, researchers, hobbyists, and students—who follow our{" "}
         <Link href="/guidelines" className="font-medium text-accent hover:underline">
           Community Guidelines
         </Link>

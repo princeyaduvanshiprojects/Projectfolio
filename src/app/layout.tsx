@@ -20,7 +20,7 @@ const SITE_URL = "https://projectfolio.store";
 const SITE_NAME = "ProjectFolio";
 const DEFAULT_TITLE = "ProjectFolio — Build. Showcase. Get Discovered.";
 const DEFAULT_DESCRIPTION =
-  "A dedicated project showcase, discovery, and contributor recognition platform for engineering and technology students.";
+  "A dedicated project showcase, discovery, and contributor recognition platform for builders, engineers, and technology creators.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

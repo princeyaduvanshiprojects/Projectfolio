@@ -22,7 +22,7 @@ export default function HowItWorksPage() {
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
           {[
-            { n: "1", t: "Create your student profile", d: "Sign up with any personal or institutional email, then declare your engineering/tech program, institution, and skills." },
+            { n: "1", t: "Create your profile", d: "Sign up with your email or Google, then add your background, organization or institution, and skills." },
             { n: "2", t: "Document your project", d: "Write the problem statement, solution, how it works, stack, and gallery images. GitHub repositories are optional." },
             { n: "3", t: "Invite contributors", d: "Tag teammates by username or email with their exact role. Public attribution activates only after they accept." },
             { n: "4", t: "Gather structured reviews", d: "Peers leave separate Technical (code, architecture, docs) and Community (innovation, UX, usefulness) evaluations." },

@@ -72,13 +72,17 @@ export interface ProjectContributor {
   id: string;
   project_id: string;
   user_id: string | null;
-  invited_email: string | null;
+  invited_email?: string | null;
   role: string;
   contribution_description: string | null;
   invitation_status: InvitationStatus;
   invited_by: string | null;
   invited_at: string;
   accepted_at: string | null;
+  invitation_token?: string | null;
+  expires_at?: string | null;
+  email_delivery_status?: "sent" | "failed" | "not_configured" | "skipped" | null;
+  email_sent_at?: string | null;
   profile?: Pick<Profile, "id" | "username" | "full_name" | "avatar_url" | "headline" | "institution"> | null;
   project?: Pick<Project, "id" | "slug" | "title" | "tagline" | "cover_image_url" | "status" | "project_type"> | null;
 }

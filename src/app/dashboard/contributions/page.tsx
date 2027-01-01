@@ -13,19 +13,39 @@ export const metadata = {
 };
 
 export default async function ContributionsPage() {
-  const { userId, supabaseConfigured } = await getCurrentUserAndProfile();
+  const { userId, email, supabaseConfigured } = await getCurrentUserAndProfile();
   let items: ProjectContributor[] = [];
 
   if (supabaseConfigured && userId) {
     const supabase = await createClient();
-    const { data } = await supabase
-      .from("project_contributors")
-      .select(
-        "*, project:projects(id, slug, title, tagline, cover_image_url, status, project_type)"
-      )
-      .eq("user_id", userId)
-      .order("invited_at", { ascending: false });
-    items = (data || []) as ProjectContributor[];
+    const selectClause =
+      "*, project:projects(id, slug, title, tagline, cover_image_url, status, project_type)";
+
+    const [byUserRes, byEmailRes] = await Promise.all([
+      supabase
+        .from("project_contributors")
+        .select(selectClause)
+        .eq("user_id", userId)
+        .order("invited_at", { ascending: false }),
+      email
+        ? supabase
+            .from("project_contributors")
+            .select(selectClause)
+            .ilike("invited_email", email.trim().toLowerCase())
+            .order("invited_at", { ascending: false })
+        : Promise.resolve({ data: [] }),
+    ]);
+
+    const mergedMap = new Map<string, ProjectContributor>();
+    for (const row of [...(byUserRes.data || []), ...(byEmailRes.data || [])]) {
+      const typed = row as ProjectContributor;
+      if (!mergedMap.has(typed.id)) {
+        mergedMap.set(typed.id, typed);
+      }
+    }
+    items = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.invited_at).getTime() - new Date(a.invited_at).getTime()
+    );
   }
 
   const pending = items.filter((i) => i.invitation_status === "pending");
@@ -45,7 +65,7 @@ export default async function ContributionsPage() {
         <EmptyState
           icon={Users}
           title="No contributor invitations yet"
-          description="When project owners invite you by username, invitations will appear here for your acceptance."
+          description="When project owners invite you by username or email, invitations will appear here for your acceptance."
         />
       ) : (
         <>
@@ -59,40 +79,58 @@ export default async function ContributionsPage() {
                 <section key={group.title} className="space-y-3">
                   <h2 className="text-base font-semibold text-text-main">{group.title}</h2>
                   <div className="divide-y divide-border-subtle rounded-xl border border-border-main bg-bg-card">
-                    {group.rows.map((item) => (
-                      <div
-                        key={item.id}
-                        className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              href={item.project ? `/projects/${item.project.slug}` : "#"}
-                              className="text-base font-semibold text-text-main hover:text-accent"
-                            >
-                              {item.project?.title || "Student Project"}
-                            </Link>
-                            <Badge variant="sky">{item.role}</Badge>
-                            <Badge variant={group.badge} className="capitalize">
-                              {item.invitation_status}
-                            </Badge>
-                          </div>
-                          {item.contribution_description && (
-                            <p className="text-sm text-text-muted">
-                              {item.contribution_description}
+                    {group.rows.map((item) => {
+                      const isExpired = Boolean(
+                        item.expires_at && new Date(item.expires_at).getTime() <= Date.now()
+                      );
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={item.project ? `/projects/${item.project.slug}` : "#"}
+                                className="text-base font-semibold text-text-main hover:text-accent"
+                              >
+                                {item.project?.title || "Project Invitation"}
+                              </Link>
+                              <Badge variant="sky">{item.role}</Badge>
+                              <Badge
+                                variant={
+                                  isExpired && item.invitation_status === "pending"
+                                    ? "error"
+                                    : group.badge
+                                }
+                                className="capitalize"
+                              >
+                                {isExpired && item.invitation_status === "pending"
+                                  ? "expired"
+                                  : item.invitation_status}
+                              </Badge>
+                            </div>
+                            {item.contribution_description && (
+                              <p className="text-sm text-text-muted">
+                                {item.contribution_description}
+                              </p>
+                            )}
+                            <p className="text-xs text-text-subtle">
+                              Invited {formatDate(item.invited_at)}
+                              {item.accepted_at ? ` · Accepted ${formatDate(item.accepted_at)}` : ""}
+                              {item.expires_at && item.invitation_status === "pending"
+                                ? ` · Expires ${formatDate(item.expires_at)}`
+                                : ""}
                             </p>
-                          )}
-                          <p className="text-xs text-text-subtle">
-                            Invited {formatDate(item.invited_at)}
-                            {item.accepted_at ? ` · Accepted ${formatDate(item.accepted_at)}` : ""}
-                          </p>
+                          </div>
+                          <InvitationActions
+                            invitationId={item.id}
+                            status={item.invitation_status}
+                            isExpired={isExpired}
+                          />
                         </div>
-                        <InvitationActions
-                          invitationId={item.id}
-                          status={item.invitation_status}
-                        />
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 </section>
               )

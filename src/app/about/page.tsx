@@ -16,7 +16,7 @@ export default function AboutPage() {
             Projects should speak louder than profiles.
           </h1>
           <p className="text-base text-text-muted leading-relaxed">
-            ProjectFolio is an independent project showcase, discovery, and recognition ecosystem built exclusively for engineering and technology students.
+            ProjectFolio is an independent project showcase, discovery, and contributor recognition ecosystem built for builders, engineers, and technology creators.
           </p>
         </div>
 
@@ -24,19 +24,19 @@ export default function AboutPage() {
           <section className="space-y-2">
             <h2 className="text-lg font-semibold text-text-main">Why we built it</h2>
             <p>
-              Students build meaningful systems every semester and hackathon — yet most projects remain scattered across repositories, slide decks, and Drive folders. Team contributors often go uncredited, and strong builds rarely reach peers outside one campus.
+              Creators and builders ship meaningful systems every week — yet most projects remain scattered across repositories, slide decks, and Drive folders. Team contributors often go uncredited, and strong builds rarely reach a wider audience.
             </p>
           </section>
           <section className="space-y-2">
-            <h2 className="text-lg font-semibold text-text-main">Eligible backgrounds</h2>
+            <h2 className="text-lg font-semibold text-text-main">Who it is for</h2>
             <p>
-              B.Tech, B.E., M.Tech, M.E., Diploma Engineering, BCA, MCA, B.Sc. Computer Science, IT, Data Science, AI, Cybersecurity, and related technology programs.
+              Independent developers, engineers, students, designers, researchers, and technology enthusiasts across software, AI, hardware, and open-source projects.
             </p>
           </section>
           <section className="space-y-2">
             <h2 className="text-lg font-semibold text-text-main">Our monetization principle</h2>
             <p>
-              Essential project publishing, discovery, contributor recognition, reviews, and community discussion remain free for students.
+              Essential project publishing, discovery, contributor recognition, reviews, and community discussion remain free for builders.
             </p>
           </section>
         </div>
