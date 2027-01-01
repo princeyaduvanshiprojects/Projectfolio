@@ -412,9 +412,9 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT * INTO v_row
-  FROM public.project_contributors
-  WHERE invitation_token = TRIM(p_token)
+  SELECT pc.* INTO v_row
+  FROM public.project_contributors pc
+  WHERE pc.invitation_token = TRIM(p_token)
   FOR UPDATE;
 
   IF NOT FOUND THEN
@@ -422,9 +422,9 @@ BEGIN
     RETURN;
   END IF;
 
-  SELECT id, slug, title, owner_id INTO v_proj
-  FROM public.projects
-  WHERE id = v_row.project_id;
+  SELECT p.id, p.slug, p.title, p.owner_id INTO v_proj
+  FROM public.projects p
+  WHERE p.id = v_row.project_id;
 
   -- Check recipient identity BEFORE modifying anything
   IF v_row.user_id IS NOT NULL THEN
@@ -452,12 +452,12 @@ BEGIN
     RETURN;
   END IF;
 
-  UPDATE public.project_contributors
+  UPDATE public.project_contributors pc
   SET
     user_id = COALESCE(v_row.user_id, v_uid),
     invitation_status = p_decision,
     accepted_at = CASE WHEN p_decision = 'accepted' THEN NOW() ELSE NULL END
-  WHERE id = v_row.id;
+  WHERE pc.id = v_row.id;
 
   RETURN QUERY SELECT 'ok'::TEXT, v_row.id, v_row.project_id, v_proj.slug, v_proj.title, v_proj.owner_id, v_row.role;
 END;

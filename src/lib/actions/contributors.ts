@@ -695,16 +695,200 @@ export async function respondToInvitationByTokenAction(
     return { ok: false, outcome: "unauthorized", error: "Please log in to respond to this invitation." };
   }
 
+  let row: {
+    outcome?: string;
+    project_id?: string | null;
+    project_slug?: string | null;
+    project_title?: string | null;
+    owner_id?: string | null;
+    role?: string | null;
+  } | null = null;
+
   const { data, error } = await supabase.rpc("respond_to_invitation_by_token", {
     p_token: trimmedToken,
     p_decision: decision,
   });
 
   if (error) {
-    return { ok: false, error: error.message };
+    const isAmbiguousOwnerId =
+      error.code === "42702" || /ambiguous/i.test(error.message || "");
+
+    if (!isAmbiguousOwnerId) {
+      return { ok: false, error: error.message };
+    }
+
+    // Safe server-side fallback for live databases still running the unpatched
+    // respond_to_invitation_by_token function from migration 0007.
+    const { data: profileRow } = await supabase
+      .from("profiles")
+      .select("is_suspended")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (profileRow?.is_suspended) {
+      return {
+        ok: false,
+        outcome: "suspended",
+        error: "Your account is suspended and cannot accept invitations.",
+      };
+    }
+
+    type FallbackInviteRow = {
+      id: string;
+      user_id: string | null;
+      invited_email: string | null;
+      invitation_status: string;
+      expires_at: string | null;
+      project_id: string;
+      role: string;
+      project:
+        | { owner_id: string; title: string; slug: string }
+        | Array<{ owner_id: string; title: string; slug: string }>
+        | null;
+    };
+
+    let invite: FallbackInviteRow | null = null;
+    let useAdminClient = false;
+
+    const rlsLookup = await supabase
+      .from("project_contributors")
+      .select(
+        "id, user_id, invited_email, invitation_status, expires_at, project_id, role, project:projects(owner_id, title, slug)"
+      )
+      .eq("invitation_token", trimmedToken)
+      .maybeSingle();
+
+    if (rlsLookup.data) {
+      invite = rlsLookup.data as unknown as FallbackInviteRow;
+    } else {
+      const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+      const admin = createAdminClientIfConfigured();
+      if (admin) {
+        const adminLookup = await admin
+          .from("project_contributors")
+          .select(
+            "id, user_id, invited_email, invitation_status, expires_at, project_id, role, project:projects(owner_id, title, slug)"
+          )
+          .eq("invitation_token", trimmedToken)
+          .maybeSingle();
+        if (adminLookup.data) {
+          invite = adminLookup.data as unknown as FallbackInviteRow;
+          useAdminClient = true;
+        }
+      }
+    }
+
+    if (!invite) {
+      return {
+        ok: false,
+        outcome: "not_found",
+        error: "This invitation link is invalid or was revoked.",
+      };
+    }
+
+    const projRaw = Array.isArray(invite.project) ? invite.project[0] : invite.project;
+    let projectMeta = projRaw || null;
+    if (!projectMeta) {
+      const { createAdminClientIfConfigured } = await import("@/lib/supabase/admin");
+      const admin = createAdminClientIfConfigured();
+      if (admin) {
+        const { data: pRow } = await admin
+          .from("projects")
+          .select("owner_id, title, slug")
+          .eq("id", invite.project_id)
+          .maybeSingle();
+        if (pRow) projectMeta = pRow;
+      }
+    }
+
+    const userEmail = user.email?.trim().toLowerCase() ?? null;
+    const matchesUserId = Boolean(invite.user_id && invite.user_id === user.id);
+    const matchesEmail = Boolean(
+      !invite.user_id &&
+        invite.invited_email &&
+        userEmail &&
+        invite.invited_email.trim().toLowerCase() === userEmail
+    );
+
+    if (!matchesUserId && !matchesEmail) {
+      return {
+        ok: false,
+        outcome: "wrong_account",
+        error:
+          "This invitation was sent to a different account. Please sign in with the invited email address.",
+        projectSlug: projectMeta?.slug ?? null,
+        projectTitle: projectMeta?.title ?? null,
+      };
+    }
+
+    if (invite.invitation_status !== "pending") {
+      const alreadyOutcome =
+        invite.invitation_status === "accepted" ? "already_accepted" : "already_declined";
+      return {
+        ok: false,
+        outcome: alreadyOutcome,
+        error:
+          alreadyOutcome === "already_accepted"
+            ? "This invitation has already been accepted."
+            : "This invitation has already been declined.",
+        projectSlug: projectMeta?.slug ?? null,
+        projectTitle: projectMeta?.title ?? null,
+      };
+    }
+
+    if (invite.expires_at && new Date(invite.expires_at).getTime() <= Date.now()) {
+      return {
+        ok: false,
+        outcome: "expired",
+        error: "This invitation has expired. Ask the project owner to send a fresh invite.",
+        projectSlug: projectMeta?.slug ?? null,
+        projectTitle: projectMeta?.title ?? null,
+      };
+    }
+
+    const updatePayload = {
+      user_id: invite.user_id ?? user.id,
+      invitation_status: decision,
+      accepted_at: decision === "accepted" ? new Date().toISOString() : null,
+    };
+
+    const writer = useAdminClient
+      ? (await import("@/lib/supabase/admin")).createAdminClientIfConfigured() || supabase
+      : supabase;
+
+    const { data: updatedRow, error: updateError } = await writer
+      .from("project_contributors")
+      .update(updatePayload)
+      .eq("id", invite.id)
+      .eq("invitation_status", "pending")
+      .select("id")
+      .maybeSingle();
+
+    if (updateError) {
+      return { ok: false, error: updateError.message };
+    }
+    if (!updatedRow) {
+      return {
+        ok: false,
+        outcome: "already_accepted",
+        error: "This invitation has already been responded to.",
+        projectSlug: projectMeta?.slug ?? null,
+        projectTitle: projectMeta?.title ?? null,
+      };
+    }
+
+    row = {
+      outcome: "ok",
+      project_id: invite.project_id,
+      project_slug: projectMeta?.slug ?? null,
+      project_title: projectMeta?.title ?? null,
+      owner_id: projectMeta?.owner_id ?? null,
+      role: invite.role,
+    };
+  } else {
+    row = (Array.isArray(data) ? data[0] : data) ?? null;
   }
 
-  const row = Array.isArray(data) ? data[0] : data;
   const outcome = row?.outcome as TokenResponseResult["outcome"] | undefined;
 
   if (!row || !outcome) {
