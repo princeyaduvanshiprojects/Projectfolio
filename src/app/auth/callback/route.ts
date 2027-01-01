@@ -14,7 +14,6 @@ import {
   applyAuthCookiesToResponse,
   buildBaseCookieOptions,
   getAuthCookieOptions,
-  getCookieDomain,
   getRequestHostname,
   isHttpsRequest,
   serializeCookieHeader,
@@ -120,17 +119,13 @@ export async function GET(request: Request) {
       applyAuthCookiesToResponse(response, pendingCookies, isHttps, hostname);
     }
     if (hadNextCookie) {
-      const domain = getCookieDomain(hostname);
       response.headers.append(
         "Set-Cookie",
-        serializeCookieHeader(AUTH_NEXT_COOKIE_NAME, "", {
-          path: "/",
-          sameSite: "lax",
-          ...(domain ? { domain } : {}),
-          ...(isHttps ? { secure: true } : {}),
-          maxAge: 0,
-          expires: new Date(0),
-        })
+        serializeCookieHeader(
+          AUTH_NEXT_COOKIE_NAME,
+          "",
+          getAuthCookieOptions({ maxAge: 0 }, isHttps, hostname)
+        )
       );
     }
     return response;
@@ -142,19 +137,23 @@ export async function GET(request: Request) {
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
       if (data.user) {
-        const { data: profile } = await supabase
+        const { data: profile, error: profileError } = await supabase
           .from("profiles")
           .select("onboarding_completed, is_suspended")
           .eq("id", data.user.id)
           .maybeSingle();
 
-        if (profile?.is_suspended) {
-          pendingCookies.length = 0;
-          await supabase.auth.signOut();
-          return redirectWithSession(`${redirectOrigin}/login?error=account_suspended`);
-        }
-        if (!profile || !profile.onboarding_completed) {
-          return redirectWithSession(`${redirectOrigin}/onboarding`);
+        if (profileError) {
+          console.error("[auth/callback] profile lookup failed:", profileError.message);
+        } else {
+          if (profile?.is_suspended) {
+            pendingCookies.length = 0;
+            await supabase.auth.signOut();
+            return redirectWithSession(`${redirectOrigin}/login?error=account_suspended`);
+          }
+          if (!profile || !profile.onboarding_completed) {
+            return redirectWithSession(`${redirectOrigin}/onboarding`);
+          }
         }
       }
       return redirectWithSession(`${redirectOrigin}${next}`);

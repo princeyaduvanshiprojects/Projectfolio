@@ -1,9 +1,10 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { getSiteUrl, isSupabaseConfigured } from "@/lib/supabase/env";
+import { isSupabaseConfigured, resolveSiteUrlFromHeaders } from "@/lib/supabase/env";
 import {
   forgotPasswordSchema,
   loginSchema,
@@ -19,6 +20,35 @@ export interface ActionResult<T = undefined> {
   error?: string;
   fieldErrors?: Record<string, string[]>;
   data?: T;
+}
+
+function mapAuthError(
+  message: string,
+  context: "login" | "signup" | "resend" | "reset"
+): string {
+  const lower = message.toLowerCase();
+  if (lower.includes("invalid login credentials")) {
+    return "Incorrect email or password. Please check your credentials and try again.";
+  }
+  if (lower.includes("email not confirmed")) {
+    return "Please verify your email address before logging in. You can resend the confirmation link below.";
+  }
+  if (
+    lower.includes("user already registered") ||
+    lower.includes("already been registered") ||
+    lower.includes("email address is already")
+  ) {
+    return "An account with this email already exists. Please log in or reset your password.";
+  }
+  if (lower.includes("rate limit") || lower.includes("too many requests")) {
+    return "Too many attempts right now. Please wait a minute and try again.";
+  }
+  if (lower.includes("weak password") || lower.includes("password should be")) {
+    return "Please choose a stronger password with at least 8 characters.";
+  }
+  if (context === "login") return message || "Unable to sign in. Please try again.";
+  if (context === "signup") return message || "Unable to create account. Please try again.";
+  return message || "Unable to complete request. Please try again.";
 }
 
 export async function signUpAction(formData: {
@@ -45,22 +75,50 @@ export async function signUpAction(formData: {
     };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signUp({
-    email: parsed.data.email,
-    password: parsed.data.password,
-    options: {
-      data: { full_name: parsed.data.fullName },
-      emailRedirectTo: `${getSiteUrl()}/auth/callback?next=/onboarding`,
-    },
-  });
+  try {
+    const [supabase, headerStore] = await Promise.all([createClient(), headers()]);
+    const siteUrl = resolveSiteUrlFromHeaders(headerStore);
+    const { data, error } = await supabase.auth.signUp({
+      email: parsed.data.email.toLowerCase(),
+      password: parsed.data.password,
+      options: {
+        data: { full_name: parsed.data.fullName },
+        emailRedirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+      },
+    });
 
-  if (error) {
-    return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: mapAuthError(error.message, "signup") };
+    }
+
+    // With email enumeration protection enabled, Supabase returns a user with
+    // an empty identities array instead of an error for already-registered emails.
+    if (
+      data.user &&
+      Array.isArray(data.user.identities) &&
+      data.user.identities.length === 0
+    ) {
+      return {
+        ok: false,
+        error:
+          "An account with this email already exists. Please log in or reset your password.",
+      };
+    }
+
+    const needsVerification = !data.session;
+    if (!needsVerification) {
+      revalidatePath("/", "layout");
+    }
+    return { ok: true, data: { needsVerification } };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? mapAuthError(err.message, "signup")
+          : "Unable to create account right now. Please try again.",
+    };
   }
-
-  const needsVerification = !data.session;
-  return { ok: true, data: { needsVerification } };
 }
 
 export async function loginAction(formData: {
@@ -85,34 +143,47 @@ export async function loginAction(formData: {
     };
   }
 
-  const supabase = await createClient();
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: parsed.data.email,
-    password: parsed.data.password,
-  });
+  try {
+    const supabase = await createClient();
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: parsed.data.email.toLowerCase(),
+      password: parsed.data.password,
+    });
 
-  if (error) {
-    return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: mapAuthError(error.message, "login") };
+    }
+
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("onboarding_completed, is_suspended")
+      .eq("id", data.user.id)
+      .maybeSingle();
+
+    if (profile?.is_suspended) {
+      await supabase.auth.signOut();
+      return {
+        ok: false,
+        error: "This account has been suspended. Contact support for help.",
+      };
+    }
+
+    revalidatePath("/", "layout");
+    const redirectTo =
+      !profile || !profile.onboarding_completed
+        ? "/onboarding"
+        : getSafeRedirectPath(formData.next, "/dashboard");
+
+    return { ok: true, data: { redirectTo } };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? mapAuthError(err.message, "login")
+          : "Unable to sign in right now. Please try again.",
+    };
   }
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("onboarding_completed, is_suspended")
-    .eq("id", data.user.id)
-    .maybeSingle();
-
-  if (profile?.is_suspended) {
-    await supabase.auth.signOut();
-    return { ok: false, error: "This account has been suspended. Contact support for help." };
-  }
-
-  revalidatePath("/", "layout");
-  const redirectTo =
-    !profile || !profile.onboarding_completed
-      ? "/onboarding"
-      : getSafeRedirectPath(formData.next, "/dashboard");
-
-  return { ok: true, data: { redirectTo } };
 }
 
 export async function resendVerificationEmailAction(formData: {
@@ -135,25 +206,40 @@ export async function resendVerificationEmailAction(formData: {
     };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resend({
-    type: "signup",
-    email: parsed.data.email,
-    options: {
-      emailRedirectTo: `${getSiteUrl()}/auth/callback?next=/onboarding`,
-    },
-  });
+  try {
+    const [supabase, headerStore] = await Promise.all([createClient(), headers()]);
+    const siteUrl = resolveSiteUrlFromHeaders(headerStore);
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: parsed.data.email.toLowerCase(),
+      options: {
+        emailRedirectTo: `${siteUrl}/auth/callback?next=/onboarding`,
+      },
+    });
 
-  if (error) {
-    return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: mapAuthError(error.message, "resend") };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? mapAuthError(err.message, "resend")
+          : "Could not resend verification email. Please try again.",
+    };
   }
-  return { ok: true };
 }
 
 export async function signOutAction() {
   if (isSupabaseConfigured()) {
-    const supabase = await createClient();
-    await supabase.auth.signOut();
+    try {
+      const supabase = await createClient();
+      await supabase.auth.signOut();
+    } catch {
+      // Proceed to revalidate and redirect cleanly even if remote revoke fails.
+    }
   }
   revalidatePath("/", "layout");
   redirect("/");
@@ -170,15 +256,29 @@ export async function forgotPasswordAction(formData: {
     return { ok: false, error: "Enter a valid email address." };
   }
 
-  const supabase = await createClient();
-  const { error } = await supabase.auth.resetPasswordForEmail(parsed.data.email, {
-    redirectTo: `${getSiteUrl()}/auth/callback?next=/reset-password`,
-  });
+  try {
+    const [supabase, headerStore] = await Promise.all([createClient(), headers()]);
+    const siteUrl = resolveSiteUrlFromHeaders(headerStore);
+    const { error } = await supabase.auth.resetPasswordForEmail(
+      parsed.data.email.toLowerCase(),
+      {
+        redirectTo: `${siteUrl}/auth/callback?next=/reset-password`,
+      }
+    );
 
-  if (error) {
-    return { ok: false, error: error.message };
+    if (error) {
+      return { ok: false, error: mapAuthError(error.message, "reset") };
+    }
+    return { ok: true };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? mapAuthError(err.message, "reset")
+          : "Unable to send reset email right now. Please try again.",
+    };
   }
-  return { ok: true };
 }
 
 export async function resetPasswordAction(formData: {

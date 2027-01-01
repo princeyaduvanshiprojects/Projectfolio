@@ -32,7 +32,7 @@ function getInitialError(urlError: string | null): string | null {
 function LoginFormInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { user, isInitialized } = useAuthSession();
+  const { user, isInitialized, refreshSession } = useAuthSession();
   const next = searchParams.get("next") || "/dashboard";
   const urlError = searchParams.get("error");
 
@@ -42,26 +42,38 @@ function LoginFormInner() {
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
   const [redirecting, setRedirecting] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading || redirecting) return;
+
     setError(null);
     setFieldErrors({});
+    submittingRef.current = true;
     setLoading(true);
-    const res = await loginAction({ email, password, next });
-    setLoading(false);
+    try {
+      const res = await loginAction({ email: email.trim(), password, next });
+      if (!res.ok) {
+        setError(res.error || "Unable to sign in.");
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        return;
+      }
 
-    if (!res.ok) {
-      setError(res.error || "Unable to sign in.");
-      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-      return;
+      setRedirecting(true);
+      await refreshSession();
+      const target = res.data?.redirectTo || "/dashboard";
+      router.replace(target);
+      router.refresh();
+    } catch {
+      setError("Network error while signing in. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
-
-    setRedirecting(true);
-    router.push(res.data?.redirectTo || "/dashboard");
   }
 
-  if (isInitialized && user) {
+  if (isInitialized && user && !redirecting) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border-main bg-bg-card/85 p-10 text-center shadow-xl shadow-black/20 backdrop-blur-sm">
         <Loader2 className="h-5 w-5 animate-spin text-accent" />

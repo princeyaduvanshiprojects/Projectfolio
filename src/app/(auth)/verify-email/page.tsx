@@ -16,6 +16,7 @@ function VerifyEmailInner() {
   const [error, setError] = React.useState<string | null>(null);
   const [sentMsg, setSentMsg] = React.useState<string | null>(null);
   const [cooldown, setCooldown] = React.useState(0);
+  const submittingRef = React.useRef(false);
 
   React.useEffect(() => {
     if (cooldown <= 0) return;
@@ -27,19 +28,26 @@ function VerifyEmailInner() {
 
   async function handleResend(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading || cooldown > 0) return;
     setError(null);
     setSentMsg(null);
+    submittingRef.current = true;
     setLoading(true);
-    const res = await resendVerificationEmailAction({ email });
-    setLoading(false);
+    try {
+      const res = await resendVerificationEmailAction({ email: email.trim() });
+      if (!res.ok) {
+        setError(res.error || "Could not resend verification email.");
+        return;
+      }
 
-    if (!res.ok) {
-      setError(res.error || "Could not resend verification email.");
-      return;
+      setSentMsg("A fresh confirmation link has been sent to your inbox.");
+      setCooldown(60);
+    } catch {
+      setError("Network error while sending email. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
-
-    setSentMsg("A fresh confirmation link has been sent to your inbox.");
-    setCooldown(60);
   }
 
   return (

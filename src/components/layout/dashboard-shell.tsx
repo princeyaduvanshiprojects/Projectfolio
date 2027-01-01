@@ -22,6 +22,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/lib/actions/auth";
+import { useAuthSession } from "@/components/auth/auth-session-listener";
 import type { Profile } from "@/lib/types";
 
 interface DashboardShellProps {
@@ -46,6 +47,19 @@ export function DashboardShell({
   children,
 }: DashboardShellProps) {
   const pathname = usePathname();
+  const { clearSessionState } = useAuthSession();
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const loggingOutRef = React.useRef(false);
+
+  function handleLogoutSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (loggingOutRef.current) {
+      e.preventDefault();
+      return;
+    }
+    loggingOutRef.current = true;
+    setLoggingOut(true);
+    clearSessionState();
+  }
 
   return (
     <div className="min-h-screen flex bg-bg-main">
@@ -131,13 +145,18 @@ export function DashboardShell({
           )}
           <div className="flex items-center justify-between gap-2">
             <ThemeToggle />
-            <form action={signOutAction} className="flex-1">
+            <form action={signOutAction} onSubmit={handleLogoutSubmit} className="flex-1">
               <button
                 type="submit"
-                className={buttonClasses("outline", "sm", "w-full text-text-muted")}
+                aria-disabled={loggingOut}
+                className={buttonClasses(
+                  "outline",
+                  "sm",
+                  cn("w-full text-text-muted", loggingOut && "pointer-events-none opacity-50")
+                )}
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Log Out
+                {loggingOut ? "Logging out..." : "Log Out"}
               </button>
             </form>
           </div>

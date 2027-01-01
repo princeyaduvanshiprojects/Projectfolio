@@ -12,7 +12,7 @@ import { signUpAction } from "@/lib/actions/auth";
 
 export default function SignupPage() {
   const router = useRouter();
-  const { user, isInitialized } = useAuthSession();
+  const { user, isInitialized, refreshSession } = useAuthSession();
   const [fullName, setFullName] = React.useState("");
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
@@ -22,38 +22,65 @@ export default function SignupPage() {
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
   const [successMsg, setSuccessMsg] = React.useState<string | null>(null);
+  const submittingRef = React.useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading || Boolean(successMsg)) return;
+
     setError(null);
     setSuccessMsg(null);
     setFieldErrors({});
-    setLoading(true);
-    const res = await signUpAction({
-      fullName,
-      email,
-      password,
-      confirmPassword,
-      acceptTerms,
-    });
-    setLoading(false);
 
-    if (!res.ok) {
-      setError(res.error || "Unable to create account.");
-      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+    if (password !== confirmPassword) {
+      setError("Please fix the highlighted fields.");
+      setFieldErrors({ confirmPassword: ["Passwords do not match"] });
       return;
     }
 
-    if (res.data?.needsVerification) {
-      setSuccessMsg("Account created! Redirecting to email verification...");
-      router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
-    } else {
-      setSuccessMsg("Account created! Continuing to onboarding...");
-      router.push("/onboarding");
+    if (!acceptTerms) {
+      setError("Please fix the highlighted fields.");
+      setFieldErrors({
+        acceptTerms: ["You must accept the terms and community guidelines"],
+      });
+      return;
+    }
+
+    submittingRef.current = true;
+    setLoading(true);
+    try {
+      const res = await signUpAction({
+        fullName: fullName.trim(),
+        email: email.trim(),
+        password,
+        confirmPassword,
+        acceptTerms,
+      });
+
+      if (!res.ok) {
+        setError(res.error || "Unable to create account.");
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        return;
+      }
+
+      if (res.data?.needsVerification) {
+        setSuccessMsg("Account created! Redirecting to email verification...");
+        router.push(`/verify-email?email=${encodeURIComponent(email.trim())}`);
+      } else {
+        setSuccessMsg("Account created! Continuing to onboarding...");
+        await refreshSession();
+        router.replace("/onboarding");
+        router.refresh();
+      }
+    } catch {
+      setError("Network error while creating your account. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
   }
 
-  if (isInitialized && user) {
+  if (isInitialized && user && !successMsg) {
     return (
       <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border-main bg-bg-card/85 p-10 text-center shadow-xl shadow-black/20 backdrop-blur-sm">
         <Loader2 className="h-5 w-5 animate-spin text-accent" />

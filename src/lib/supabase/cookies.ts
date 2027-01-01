@@ -5,6 +5,10 @@ import type { NextResponse } from "next/server";
 // across page refreshes, new tabs, and full browser restarts until logout or expiry.
 export const PERSISTENT_COOKIE_MAX_AGE = 60 * 60 * 24 * 400;
 
+export type AuthCookieOptions = CookieOptions & {
+  partitioned?: boolean;
+};
+
 const EPOCH_DATE = new Date(0);
 
 export function isLocalHostname(hostname?: string): boolean {
@@ -15,6 +19,12 @@ export function isLocalHostname(hostname?: string): boolean {
     normalized === "127.0.0.1" ||
     normalized === "[::1]"
   );
+}
+
+export function isPreviewHostname(hostname?: string): boolean {
+  if (!hostname) return false;
+  const normalized = hostname.toLowerCase().split(":")[0];
+  return normalized.endsWith(".run.app");
 }
 
 export function isHttpsFromHeaders(
@@ -108,10 +118,7 @@ export function isSupabaseCookieName(name: string): boolean {
 }
 
 export function isSupabaseAuthSessionCookieName(name: string): boolean {
-  return (
-    isSupabaseCookieName(name) &&
-    !name.endsWith("-code-verifier")
-  );
+  return isSupabaseCookieName(name) && !name.endsWith("-code-verifier");
 }
 
 export function hasSupabaseAuthCookie(
@@ -124,17 +131,31 @@ export function hasSupabaseAuthCookie(
   );
 }
 
+// Production (projectfolio.store) and localhost strictly use SameSite=Lax.
+// AI Studio preview hosts (*.run.app) run inside a cross-site iframe, so HTTPS
+// preview cookies use SameSite=None; Secure; Partitioned (CHIPS) so login,
+// signup, and sessions work in the embedded preview without weakening prod.
+function resolveCrossSiteMode(isHttps?: boolean, hostname?: string) {
+  const usePartitioned = Boolean(isHttps && isPreviewHostname(hostname));
+  return {
+    sameSite: (usePartitioned ? "none" : "lax") as "none" | "lax",
+    partitioned: usePartitioned,
+  };
+}
+
 // Shared base cookie options passed directly into createBrowserClient and
 // createServerClient so @supabase/ssr tracks domain/scope consistently.
 export function buildBaseCookieOptions(
   isHttps: boolean,
   hostname?: string
-): CookieOptions {
+): AuthCookieOptions {
   const domain = getCookieDomain(hostname);
+  const { sameSite, partitioned } = resolveCrossSiteMode(isHttps, hostname);
   return {
     path: "/",
-    sameSite: "lax",
+    sameSite,
     httpOnly: false,
+    ...(partitioned ? { partitioned: true } : {}),
     ...(isHttps ? { secure: true } : {}),
     ...(domain ? { domain } : {}),
     maxAge: PERSISTENT_COOKIE_MAX_AGE,
@@ -142,10 +163,10 @@ export function buildBaseCookieOptions(
 }
 
 export function getAuthCookieOptions(
-  options?: CookieOptions,
+  options?: AuthCookieOptions,
   isHttps?: boolean,
   hostname?: string
-): CookieOptions {
+): AuthCookieOptions {
   const isClearing = options?.maxAge === 0;
   // Preserve deliberate host-only deletions emitted by @supabase/ssr when
   // cookieOptions.domain is configured on the client.
@@ -157,6 +178,11 @@ export function getAuthCookieOptions(
       ? undefined
       : getCookieDomain(hostname);
 
+  const { sameSite: defaultSameSite, partitioned: defaultPartitioned } =
+    resolveCrossSiteMode(isHttps, hostname);
+  const usePartitioned = Boolean(options?.partitioned || defaultPartitioned);
+  const sameSite = usePartitioned ? "none" : (options?.sameSite ?? defaultSameSite);
+
   const maxAge = isClearing
     ? 0
     : Math.max(options?.maxAge ?? 0, PERSISTENT_COOKIE_MAX_AGE);
@@ -164,8 +190,9 @@ export function getAuthCookieOptions(
   return {
     ...options,
     path: options?.path ?? "/",
-    sameSite: options?.sameSite ?? "lax",
+    sameSite,
     httpOnly: options?.httpOnly ?? false,
+    ...(usePartitioned ? { partitioned: true } : {}),
     ...(domain ? { domain } : {}),
     ...(isHttps ? { secure: true } : {}),
     maxAge,
@@ -179,7 +206,7 @@ export function getAuthCookieOptions(
 export function serializeCookieHeader(
   name: string,
   value: string,
-  options: CookieOptions
+  options: AuthCookieOptions
 ): string {
   const parts: string[] = [`${name}=${encodeURIComponent(value)}`];
   parts.push(`Path=${options.path ?? "/"}`);
@@ -211,6 +238,9 @@ export function serializeCookieHeader(
   if (options.httpOnly) {
     parts.push("HttpOnly");
   }
+  if (options.partitioned && options.secure) {
+    parts.push("Partitioned");
+  }
 
   return parts.join("; ");
 }
@@ -220,7 +250,7 @@ export function serializeCookieHeader(
 // coexist without NextResponse.cookies deduplicating them by name.
 export function applyAuthCookiesToResponse(
   response: NextResponse,
-  cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>,
+  cookiesToSet: Array<{ name: string; value: string; options?: AuthCookieOptions }>,
   isHttps: boolean,
   hostname?: string
 ): void {
@@ -235,9 +265,9 @@ export function applyAuthCookiesToResponse(
       hostname
     );
 
-    // When writing a domain-scoped session cookie, clear any stale host-only
-    // counterpart first so the browser cannot send an expired host-only cookie
-    // ahead of the fresh `.projectfolio.store` session cookie.
+    // When writing a domain-scoped cookie (session token or PKCE code verifier),
+    // clear any stale host-only counterpart first so the browser cannot send an
+    // expired host-only cookie ahead of the fresh `.projectfolio.store` cookie.
     if (
       !isClearing &&
       targetDomain &&

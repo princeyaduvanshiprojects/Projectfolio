@@ -10,6 +10,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { signOutAction } from "@/lib/actions/auth";
+import { useAuthSession } from "@/components/auth/auth-session-listener";
 import type { Profile } from "@/lib/types";
 
 const NAV_LINKS = [
@@ -32,8 +33,26 @@ export function NavbarClient({
   unreadNotifications,
 }: NavbarClientProps) {
   const pathname = usePathname();
+  const { user, isInitialized, clearSessionState } = useAuthSession();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [menuOpen, setMenuOpen] = React.useState(false);
+  const [loggingOut, setLoggingOut] = React.useState(false);
+  const loggingOutRef = React.useRef(false);
+
+  const effectiveIsAuthenticated =
+    !loggingOut && (isAuthenticated || (isInitialized && Boolean(user)));
+
+  function handleLogoutSubmit(e: React.FormEvent<HTMLFormElement>) {
+    if (loggingOutRef.current) {
+      e.preventDefault();
+      return;
+    }
+    loggingOutRef.current = true;
+    setLoggingOut(true);
+    setMenuOpen(false);
+    setMobileOpen(false);
+    clearSessionState();
+  }
 
   return (
     <header className="sticky top-0 z-40 w-full border-b border-border-subtle bg-bg-main/90 backdrop-blur-md">
@@ -66,7 +85,7 @@ export function NavbarClient({
         <div className="flex shrink-0 items-center gap-2.5">
           <ThemeToggle />
 
-          {isAuthenticated ? (
+          {effectiveIsAuthenticated ? (
             <>
               <Link
                 href="/dashboard/projects/new"
@@ -149,13 +168,21 @@ export function NavbarClient({
                             Admin Console
                           </Link>
                         )}
-                        <form action={signOutAction} className="mt-1 border-t border-border-subtle pt-1">
+                        <form
+                          action={signOutAction}
+                          onSubmit={handleLogoutSubmit}
+                          className="mt-1 border-t border-border-subtle pt-1"
+                        >
                           <button
                             type="submit"
-                            className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-error hover:bg-error/10 cursor-pointer"
+                            aria-disabled={loggingOut}
+                            className={cn(
+                              "flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-error hover:bg-error/10 cursor-pointer",
+                              loggingOut && "pointer-events-none opacity-50"
+                            )}
                           >
                             <LogOut className="h-4 w-4" />
-                            Log Out
+                            {loggingOut ? "Logging out..." : "Log Out"}
                           </button>
                         </form>
                       </div>
@@ -163,13 +190,22 @@ export function NavbarClient({
                   )}
                 </div>
               ) : (
-                <form action={signOutAction} className="hidden md:block">
+                <form
+                  action={signOutAction}
+                  onSubmit={handleLogoutSubmit}
+                  className="hidden md:block"
+                >
                   <button
                     type="submit"
-                    className={cn(buttonClasses("ghost", "sm"), "text-error whitespace-nowrap shrink-0")}
+                    aria-disabled={loggingOut}
+                    className={cn(
+                      buttonClasses("ghost", "sm"),
+                      "text-error whitespace-nowrap shrink-0",
+                      loggingOut && "pointer-events-none opacity-50"
+                    )}
                   >
                     <LogOut className="h-4 w-4" />
-                    Log Out
+                    {loggingOut ? "Logging out..." : "Log Out"}
                   </button>
                 </form>
               )}
@@ -218,7 +254,7 @@ export function NavbarClient({
             </Link>
           ))}
           <div className="mt-3 border-t border-border-subtle pt-3 flex flex-col gap-2">
-            {isAuthenticated ? (
+            {effectiveIsAuthenticated ? (
               <>
                 {profile && (
                   <Link
@@ -248,13 +284,18 @@ export function NavbarClient({
                     Admin Console
                   </Link>
                 )}
-                <form action={signOutAction}>
+                <form action={signOutAction} onSubmit={handleLogoutSubmit}>
                   <button
                     type="submit"
-                    className={buttonClasses("ghost", "md", "w-full justify-start text-error")}
+                    aria-disabled={loggingOut}
+                    className={buttonClasses(
+                      "ghost",
+                      "md",
+                      cn("w-full justify-start text-error", loggingOut && "pointer-events-none opacity-50")
+                    )}
                   >
                     <LogOut className="h-4 w-4" />
-                    Log Out
+                    {loggingOut ? "Logging out..." : "Log Out"}
                   </button>
                 </form>
               </>

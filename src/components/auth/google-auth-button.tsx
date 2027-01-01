@@ -3,7 +3,11 @@
 import * as React from "react";
 import { Loader2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
-import { getCookieDomain, serializeCookieHeader } from "@/lib/supabase/cookies";
+import {
+  getCookieDomain,
+  isPreviewHostname,
+  serializeCookieHeader,
+} from "@/lib/supabase/cookies";
 import {
   AUTH_NEXT_COOKIE_NAME,
   getOAuthCallbackUrl,
@@ -25,9 +29,10 @@ export function GoogleAuthButton({
   disabled = false,
 }: GoogleAuthButtonProps) {
   const [loading, setLoading] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   async function handleGoogleAuth() {
-    if (loading || disabled) return;
+    if (submittingRef.current || loading || disabled) return;
 
     if (!isSupabaseConfigured()) {
       onError?.(
@@ -36,6 +41,7 @@ export function GoogleAuthButton({
       return;
     }
 
+    submittingRef.current = true;
     setLoading(true);
     try {
       const supabase = createClient();
@@ -44,32 +50,62 @@ export function GoogleAuthButton({
         mode === "signup" ? "/onboarding" : "/dashboard"
       );
       const isHttps = window.location.protocol === "https:";
-      const domain = getCookieDomain(window.location.hostname);
+      const hostname = window.location.hostname;
+      const domain = getCookieDomain(hostname);
+      const usePartitioned = isHttps && isPreviewHostname(hostname);
+      const baseCookieOpts = {
+        path: "/",
+        sameSite: (usePartitioned ? "none" : "lax") as "none" | "lax",
+        ...(usePartitioned ? { partitioned: true } : {}),
+        ...(domain ? { domain } : {}),
+        ...(isHttps ? { secure: true } : {}),
+      };
 
       if (safeNext && safeNext !== "/dashboard") {
         document.cookie = serializeCookieHeader(
           AUTH_NEXT_COOKIE_NAME,
           safeNext,
-          {
-            path: "/",
-            sameSite: "lax",
-            ...(domain ? { domain } : {}),
-            ...(isHttps ? { secure: true } : {}),
-            maxAge: 600,
-          }
+          { ...baseCookieOpts, maxAge: 600 }
         );
       } else {
         document.cookie = serializeCookieHeader(AUTH_NEXT_COOKIE_NAME, "", {
-          path: "/",
-          sameSite: "lax",
-          ...(domain ? { domain } : {}),
-          ...(isHttps ? { secure: true } : {}),
+          ...baseCookieOpts,
           maxAge: 0,
           expires: new Date(0),
         });
       }
 
       const redirectTo = getOAuthCallbackUrl();
+      const isInIframe = (() => {
+        try {
+          return window.self !== window.top;
+        } catch {
+          return true;
+        }
+      })();
+
+      if (isInIframe) {
+        // Google blocks rendering accounts.google.com inside iframes, and CHIPS
+        // partitioned cookies written inside a third-party iframe are isolated from
+        // the top-level /auth/callback return hop. Break out to /auth/google first
+        // so PKCE verifier cookies are written in the matching top-level context.
+        const startUrl = `${window.location.origin.replace(/\/+$/, "")}/auth/google?next=${encodeURIComponent(safeNext)}`;
+        try {
+          if (window.top) {
+            window.top.location.href = startUrl;
+            return;
+          }
+        } catch {
+          // Cross-origin frame sandbox blocked top-level navigation.
+        }
+
+        submittingRef.current = false;
+        setLoading(false);
+        onError?.(
+          "Google sign-in cannot run inside an embedded preview frame. Open this app in a full browser tab to sign in with Google, or use email and password here."
+        );
+        return;
+      }
 
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -82,11 +118,13 @@ export function GoogleAuthButton({
       });
 
       if (error) {
+        submittingRef.current = false;
         setLoading(false);
         onError?.(error.message || "Unable to connect to Google sign-in.");
       }
       // On success, the browser redirects to Google OAuth.
     } catch (err) {
+      submittingRef.current = false;
       setLoading(false);
       onError?.(
         err instanceof Error ? err.message : "Unable to start Google sign-in."
@@ -99,6 +137,7 @@ export function GoogleAuthButton({
       type="button"
       onClick={handleGoogleAuth}
       disabled={loading || disabled}
+      aria-busy={loading}
       className="flex h-11 w-full items-center justify-center gap-2.5 rounded-lg border border-border-main bg-bg-secondary px-4 text-sm font-medium text-text-main transition-colors hover:border-accent/50 hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
     >
       {loading ? (

@@ -34,36 +34,46 @@ export function OnboardingForm({ profile, educationPrograms }: OnboardingFormPro
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [loading, setLoading] = React.useState(false);
   const [redirecting, setRedirecting] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading || redirecting) return;
     setError(null);
     setFieldErrors({});
+    submittingRef.current = true;
     setLoading(true);
-    const res = await completeOnboardingAction({
-      full_name: fullName,
-      username,
-      education,
-      institution,
-      specialization,
-      academic_year: academicYear,
-      graduation_year: Number(graduationYear),
-      headline,
-      bio,
-      location,
-      skills,
-      accept_terms: acceptTerms,
-    });
-    setLoading(false);
+    try {
+      const res = await completeOnboardingAction({
+        full_name: fullName.trim(),
+        username: username.trim(),
+        education,
+        institution: institution.trim(),
+        specialization: specialization.trim(),
+        academic_year: academicYear,
+        graduation_year: Number(graduationYear),
+        headline: headline.trim(),
+        bio: bio.trim(),
+        location: location.trim(),
+        skills,
+        accept_terms: acceptTerms,
+      });
 
-    if (!res.ok) {
-      setError(res.error || "Could not complete onboarding.");
-      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
-      return;
+      if (!res.ok) {
+        setError(res.error || "Could not complete onboarding.");
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        return;
+      }
+
+      setRedirecting(true);
+      router.push("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while saving your profile. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
-
-    setRedirecting(true);
-    router.push("/dashboard");
   }
 
   return (

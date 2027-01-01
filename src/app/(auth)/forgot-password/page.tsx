@@ -12,18 +12,27 @@ export default function ForgotPasswordPage() {
   const [sent, setSent] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading) return;
     setError(null);
+    submittingRef.current = true;
     setLoading(true);
-    const res = await forgotPasswordAction({ email });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error || "Unable to send reset email.");
-      return;
+    try {
+      const res = await forgotPasswordAction({ email: email.trim() });
+      if (!res.ok) {
+        setError(res.error || "Unable to send reset email.");
+        return;
+      }
+      setSent(true);
+    } catch {
+      setError("Network error while sending reset link. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
     }
-    setSent(true);
   }
 
   if (sent) {

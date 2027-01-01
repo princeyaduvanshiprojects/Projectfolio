@@ -1,12 +1,37 @@
 export const PRODUCTION_SITE_URL = "https://www.projectfolio.store";
 export const AUTH_NEXT_COOKIE_NAME = "pf_auth_next";
 
-function normalizeUrl(raw: string): string {
-  const trimmed = raw.trim().replace(/\/+$/, "");
-  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
-    return trimmed;
+function parseValidSiteUrl(raw?: string): string | undefined {
+  const trimmed = raw?.trim().replace(/\/+$/, "");
+  if (!trimmed) return undefined;
+  if (
+    trimmed.includes("=") ||
+    /\s/.test(trimmed) ||
+    trimmed.includes("sb_publishable_") ||
+    trimmed.includes("sb_secret_")
+  ) {
+    return undefined;
   }
-  return `https://${trimmed}`;
+
+  const candidate =
+    trimmed.startsWith("http://") || trimmed.startsWith("https://")
+      ? trimmed
+      : `https://${trimmed}`;
+
+  try {
+    const parsed = new URL(candidate);
+    if (
+      (parsed.protocol !== "https:" && parsed.protocol !== "http:") ||
+      (!parsed.hostname.includes(".") &&
+        parsed.hostname !== "localhost" &&
+        parsed.hostname !== "127.0.0.1")
+    ) {
+      return undefined;
+    }
+    return parsed.origin;
+  } catch {
+    return undefined;
+  }
 }
 
 export function isVercelHostname(rawHostOrUrl: string): boolean {
@@ -46,10 +71,20 @@ export function isPreviewAppOrigin(rawHostOrUrl: string): boolean {
   }
 }
 
+function sanitizePublicKey(raw?: string): string | undefined {
+  const trimmed = raw?.trim();
+  if (!trimmed || trimmed.startsWith("sb_secret_")) {
+    return undefined;
+  }
+  return trimmed;
+}
+
 export function getSupabasePublicKey(): string | undefined {
   // Use literal property access so Next.js inlines NEXT_PUBLIC_* vars in browser bundles
-  const publishableKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  const publishableKey = sanitizePublicKey(
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  );
+  const anonKey = sanitizePublicKey(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   return publishableKey || anonKey || undefined;
 }
 
@@ -78,9 +113,9 @@ export function getSupabaseEnv() {
 
 export function getSiteUrl(): string {
   // Literal property access ensures Next.js inlines NEXT_PUBLIC_SITE_URL in client bundles.
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const siteUrl = parseValidSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
   if (siteUrl && !isVercelHostname(siteUrl)) {
-    return normalizeUrl(siteUrl);
+    return siteUrl;
   }
 
   if (process.env.NODE_ENV === "production") {
@@ -103,10 +138,28 @@ export function getOAuthCallbackUrl(): string {
     return `${window.location.origin.replace(/\/+$/, "")}/auth/callback`;
   }
 
-  const envSiteUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  const envSiteUrl = parseValidSiteUrl(process.env.NEXT_PUBLIC_SITE_URL);
   if (envSiteUrl && !isLocalOrigin(envSiteUrl) && !isVercelHostname(envSiteUrl)) {
-    return `${normalizeUrl(envSiteUrl)}/auth/callback`;
+    return `${envSiteUrl}/auth/callback`;
   }
 
   return `${PRODUCTION_SITE_URL}/auth/callback`;
+}
+
+export function resolveSiteUrlFromHeaders(headerStore: Headers): string {
+  const forwardedHost = headerStore.get("x-forwarded-host")?.split(",")[0]?.trim();
+  const host = forwardedHost || headerStore.get("host")?.trim();
+  const forwardedProto = headerStore.get("x-forwarded-proto")?.split(",")[0]?.trim();
+
+  if (host) {
+    if (isLocalOrigin(host)) {
+      const proto = forwardedProto === "https" ? "https" : "http";
+      return `${proto}://${host}`;
+    }
+    if (isPreviewAppOrigin(host)) {
+      return `https://${host}`;
+    }
+  }
+
+  return getSiteUrl();
 }

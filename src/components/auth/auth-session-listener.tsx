@@ -6,16 +6,23 @@ import type { Session, User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 
-interface AuthSessionContextValue {
+interface AuthSessionState {
   user: User | null;
   session: Session | null;
   isInitialized: boolean;
+}
+
+interface AuthSessionContextValue extends AuthSessionState {
+  refreshSession: () => Promise<Session | null>;
+  clearSessionState: () => void;
 }
 
 const AuthSessionContext = React.createContext<AuthSessionContextValue>({
   user: null,
   session: null,
   isInitialized: false,
+  refreshSession: async () => null,
+  clearSessionState: () => {},
 });
 
 export function useAuthSession() {
@@ -23,6 +30,7 @@ export function useAuthSession() {
 }
 
 const AUTH_PAGES = new Set(["/login", "/signup"]);
+const SYNC_ON_NAV_PREFIXES = ["/dashboard", "/onboarding", "/admin"];
 
 export function AuthSessionListener({
   children,
@@ -33,7 +41,10 @@ export function AuthSessionListener({
   const pathname = usePathname();
   const pathnameRef = React.useRef(pathname);
   const lastUserIdRef = React.useRef<string | null | undefined>(undefined);
-  const [state, setState] = React.useState<AuthSessionContextValue>(() => ({
+  const syncSeqRef = React.useRef(0);
+  const mountedRef = React.useRef(true);
+
+  const [state, setState] = React.useState<AuthSessionState>(() => ({
     user: null,
     session: null,
     isInitialized: !isSupabaseConfigured(),
@@ -44,36 +55,80 @@ export function AuthSessionListener({
   }, [pathname]);
 
   React.useEffect(() => {
-    if (!isSupabaseConfigured()) return;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
-    const supabase = createClient();
-    let active = true;
-
-    const syncSession = (session: Session | null, shouldRedirectAuthPage: boolean) => {
-      if (!active) return;
+  const applySession = React.useCallback(
+    (
+      session: Session | null,
+      seq: number,
+      shouldRedirectAuthPage: boolean
+    ) => {
+      if (!mountedRef.current || seq < syncSeqRef.current) return;
       const userId = session?.user?.id ?? null;
-      if (lastUserIdRef.current === undefined) {
-        lastUserIdRef.current = userId;
-      }
+      lastUserIdRef.current = userId;
       setState({
         user: session?.user ?? null,
         session,
         isInitialized: true,
       });
 
-      if (shouldRedirectAuthPage && userId && AUTH_PAGES.has(pathnameRef.current)) {
+      if (
+        shouldRedirectAuthPage &&
+        userId &&
+        AUTH_PAGES.has(pathnameRef.current)
+      ) {
         router.replace("/dashboard");
       }
-    };
+    },
+    [router]
+  );
+
+  const refreshSession = React.useCallback(async (): Promise<Session | null> => {
+    if (!isSupabaseConfigured()) return null;
+    const seq = ++syncSeqRef.current;
+    try {
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      applySession(session, seq, false);
+      return session;
+    } catch {
+      if (mountedRef.current && seq >= syncSeqRef.current) {
+        setState((prev) => ({ ...prev, isInitialized: true }));
+      }
+      return null;
+    }
+  }, [applySession]);
+
+  const clearSessionState = React.useCallback(() => {
+    syncSeqRef.current += 1;
+    lastUserIdRef.current = null;
+    setState({
+      user: null,
+      session: null,
+      isInitialized: true,
+    });
+  }, []);
+
+  React.useEffect(() => {
+    if (!isSupabaseConfigured()) return;
+
+    const supabase = createClient();
 
     // Restore any existing persisted session on mount so expired tokens refresh immediately
+    const initialSeq = ++syncSeqRef.current;
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        syncSession(session, true);
+        applySession(session, initialSeq, true);
       })
       .catch(() => {
-        if (!active) return;
+        if (!mountedRef.current || initialSeq < syncSeqRef.current) return;
         setState((prev) => ({ ...prev, isInitialized: true }));
       });
 
@@ -81,7 +136,8 @@ export function AuthSessionListener({
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event, session) => {
-      if (!active) return;
+      if (!mountedRef.current) return;
+      syncSeqRef.current += 1;
       const nextUserId = session?.user?.id ?? null;
       const prevUserId = lastUserIdRef.current;
 
@@ -120,14 +176,15 @@ export function AuthSessionListener({
       }
     });
 
-    // Quietly refresh persisted session when user returns to this tab after being away,
-    // refocuses the window, or restores a tab from browser bfcache.
+    // Quietly refresh persisted session when user returns to this tab, refocuses
+    // the window, or restores a tab from browser bfcache.
     function refreshOnReturn() {
       if (document.visibilityState === "hidden") return;
+      const seq = ++syncSeqRef.current;
       supabase.auth
         .getSession()
         .then(({ data: { session } }) => {
-          syncSession(session, false);
+          applySession(session, seq, false);
         })
         .catch(() => {});
     }
@@ -137,42 +194,42 @@ export function AuthSessionListener({
     window.addEventListener("pageshow", refreshOnReturn);
 
     return () => {
-      active = false;
       document.removeEventListener("visibilitychange", refreshOnReturn);
       window.removeEventListener("focus", refreshOnReturn);
       window.removeEventListener("pageshow", refreshOnReturn);
       subscription.unsubscribe();
     };
-  }, [router]);
+  }, [applySession, router]);
 
-  // Re-verify live cookies whenever navigating client-side to /login or /signup
-  // so stale in-memory state after server-side sign-out never triggers a bad redirect.
+  // Re-verify live cookies on navigation to auth or protected routes (and on return
+  // to home after logout) so client state stays synced with Server Actions.
   React.useEffect(() => {
-    if (!isSupabaseConfigured() || !AUTH_PAGES.has(pathname)) return;
-    let active = true;
+    if (!isSupabaseConfigured()) return;
+    const isAuthPage = AUTH_PAGES.has(pathname);
+    const isWorkspaceRoute = SYNC_ON_NAV_PREFIXES.some((p) =>
+      pathname.startsWith(p)
+    );
+    const shouldSyncHome = pathname === "/" && lastUserIdRef.current !== null;
+    if (!isAuthPage && !isWorkspaceRoute && !shouldSyncHome) return;
+
+    const seq = ++syncSeqRef.current;
     const supabase = createClient();
     supabase.auth
       .getSession()
       .then(({ data: { session } }) => {
-        if (!active) return;
-        const userId = session?.user?.id ?? null;
-        lastUserIdRef.current = userId;
-        setState({
-          user: session?.user ?? null,
-          session,
-          isInitialized: true,
-        });
-        if (userId) {
-          router.replace("/dashboard");
-        }
+        applySession(session, seq, isAuthPage);
       })
       .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [pathname, router]);
+  }, [applySession, pathname]);
 
-  const contextValue = React.useMemo(() => state, [state]);
+  const contextValue = React.useMemo<AuthSessionContextValue>(
+    () => ({
+      ...state,
+      refreshSession,
+      clearSessionState,
+    }),
+    [clearSessionState, refreshSession, state]
+  );
 
   return (
     <AuthSessionContext.Provider value={contextValue}>

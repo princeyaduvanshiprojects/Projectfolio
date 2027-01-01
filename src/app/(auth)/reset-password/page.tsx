@@ -6,31 +6,48 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
+import { useAuthSession } from "@/components/auth/auth-session-listener";
 import { resetPasswordAction } from "@/lib/actions/auth";
 
 export default function ResetPasswordPage() {
   const router = useRouter();
+  const { refreshSession } = useAuthSession();
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string[]>>({});
   const [done, setDone] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
+  const submittingRef = React.useRef(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (submittingRef.current || loading || done) return;
     setError(null);
     setFieldErrors({});
-    setLoading(true);
-    const res = await resetPasswordAction({ password, confirmPassword });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error || "Could not update password.");
-      if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+    if (password !== confirmPassword) {
+      setFieldErrors({ confirmPassword: ["Passwords do not match"] });
       return;
     }
-    setDone(true);
-    router.push("/dashboard");
+    submittingRef.current = true;
+    setLoading(true);
+    try {
+      const res = await resetPasswordAction({ password, confirmPassword });
+      if (!res.ok) {
+        setError(res.error || "Could not update password.");
+        if (res.fieldErrors) setFieldErrors(res.fieldErrors);
+        return;
+      }
+      setDone(true);
+      await refreshSession();
+      router.replace("/dashboard");
+      router.refresh();
+    } catch {
+      setError("Network error while updating password. Please try again.");
+    } finally {
+      submittingRef.current = false;
+      setLoading(false);
+    }
   }
 
   if (done) {

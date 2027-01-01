@@ -50,8 +50,12 @@ export async function updateSession(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Gracefully pass through when Supabase credentials have not yet been configured
-  // or when exchanging an OAuth/OTP callback code (prevents stale cookie refresh races).
-  if (!isSupabaseConfigured() || pathname.startsWith("/auth/callback")) {
+  // or when starting/exchanging an OAuth/OTP callback (prevents stale cookie races).
+  if (
+    !isSupabaseConfigured() ||
+    pathname.startsWith("/auth/callback") ||
+    pathname.startsWith("/auth/google")
+  ) {
     return supabaseResponse;
   }
 
