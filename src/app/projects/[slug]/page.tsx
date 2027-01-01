@@ -25,6 +25,7 @@ import { CommentSection } from "@/components/projects/comment-section";
 import { TrackViewEvent } from "@/components/analytics/track-view-event";
 import { getCurrentUserAndProfile } from "@/lib/queries/session";
 import { getProjectBySlug } from "@/lib/queries/projects";
+import { getSiteUrl } from "@/lib/supabase/env";
 import { formatCompactNumber, formatDate, sanitizeUrl } from "@/lib/utils";
 import type { CommentItem, Review } from "@/lib/types";
 
@@ -33,9 +34,50 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { userId } = await getCurrentUserAndProfile();
   const data = await getProjectBySlug(slug, userId);
   if (!data) return { title: "Project Not Found" };
+
+  const { project } = data;
+  const siteUrl = getSiteUrl().replace(/\/+$/, "");
+  const creatorName =
+    project.owner?.full_name?.trim() ||
+    (project.owner?.username ? `@${project.owner.username}` : "ProjectFolio Creator");
+  const versionParam = project.updated_at
+    ? `?v=${encodeURIComponent(new Date(project.updated_at).getTime().toString(36))}`
+    : "";
+  const canonicalUrl = `${siteUrl}/projects/${encodeURIComponent(project.slug)}`;
+  const ogImageUrl = `${siteUrl}/api/og/project/${encodeURIComponent(project.slug)}${versionParam}`;
+  const shareTitle = `${project.title} — Built by ${creatorName}`;
+  const shareDescription = project.owner?.username
+    ? `${project.tagline} • By ${creatorName} (@${project.owner.username}) on ProjectFolio`
+    : `${project.tagline} • By ${creatorName} on ProjectFolio`;
+
   return {
-    title: data.project.title,
-    description: data.project.tagline,
+    title: project.title,
+    description: shareDescription,
+    alternates: {
+      canonical: canonicalUrl,
+    },
+    openGraph: {
+      title: shareTitle,
+      description: shareDescription,
+      url: canonicalUrl,
+      siteName: "ProjectFolio",
+      type: "article",
+      images: [
+        {
+          url: ogImageUrl,
+          width: 1200,
+          height: 630,
+          type: "image/jpeg",
+          alt: `${project.title} by ${creatorName} — ProjectFolio`,
+        },
+      ],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: shareTitle,
+      description: shareDescription,
+      images: [ogImageUrl],
+    },
   };
 }
 
@@ -146,6 +188,16 @@ export default async function ProjectDetailPage({
 
             <ProjectActions
               projectId={project.id}
+              projectSlug={project.slug}
+              projectTitle={project.title}
+              projectTagline={project.tagline}
+              creatorName={project.owner?.full_name || undefined}
+              creatorUsername={project.owner?.username || undefined}
+              shareImageUrl={`/api/og/project/${encodeURIComponent(project.slug)}${
+                project.updated_at
+                  ? `?v=${encodeURIComponent(new Date(project.updated_at).getTime().toString(36))}`
+                  : ""
+              }`}
               initialLiked={Boolean(project.user_has_liked)}
               initialLikesCount={project.likes_count || 0}
               initialBookmarked={Boolean(project.user_has_bookmarked)}
